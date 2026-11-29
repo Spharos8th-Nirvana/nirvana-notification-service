@@ -6,7 +6,15 @@
 - 담당자 / 백업 리뷰어: susu2407 (수연) / 미정
 - 소유 데이터와 운영 책임: `nirvana_notification` 스키마 (알림 발송 요청·발송 이력). 다른 서비스의 DB 는 직접 조회하지 않는다
 - API 문서: 로컬 [Swagger UI](http://localhost:8086/swagger-ui/index.html), 서버는 Gateway 통합 Swagger (주소는 팀 Notion)
-- 기본 포트 / 헬스체크: `8086` (팀 포트표 확정값) / `GET /actuator/health`
+- 기본 포트 / 헬스체크: `8086` (팀 포트표 확정값) / `http://localhost:8086/actuator/health`
+
+## 추가 실행 조건
+
+- JDK 21
+- MySQL 에 `nirvana_notification` 스키마가 있어야 한다
+- 환경변수 `DB_USERNAME`, `DB_PASSWORD` (필요하면 `DB_URL`)
+- 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
+- Kafka 등 메시지 연결은 아직 없음 (추가 시 이 칸에 적는다)
 
 ## 이름 규칙
 
