@@ -1,6 +1,9 @@
+server:
+  port: ${SERVER_PORT:8086}
+
 spring:
   application:
-    name: spring-service-template   # 서비스 이름으로 변경 (Eureka 이름이자 Gateway 주소 /이름/... 이 됨)
+    name: notification-service
   profiles:
     default: local
   cloud:
@@ -8,7 +11,7 @@ spring:
       enabled: false
   datasource:
     # 접속 정보는 코드에 넣지 않고 환경변수로 받는다 (아래 값은 내 PC 로컬용 기본값)
-    url: ${DB_URL:jdbc:mysql://localhost:3306/CHANGE_ME?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/nirvana_notification?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
     username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}
   jpa:
