@@ -1,29 +1,30 @@
-# 서비스 이름
+# Notification Service
 
 ## 서비스 개요
 
-- 목적: <!-- 서비스 목적 -->
-- 담당자 / 백업 리뷰어: <!-- GitHub 사용자 또는 팀 -->
-- 소유 데이터와 운영 책임: <!-- 서비스 경계와 책임 -->
-- API 문서: [Swagger UI](http://localhost:8080/swagger-ui/index.html)
-- 기본 포트 / 헬스체크: `8080` / `GET /actuator/health`
+- 목적: 다른 서비스(예약·결제·회원 등)에서 생긴 일을 받아 사용자에게 알림을 보내고, 발송 이력을 관리한다
+- 담당자 / 백업 리뷰어: susu2407 (수연) / 미정
+- 소유 데이터와 운영 책임: `nirvana_notification` 스키마 (알림 발송 요청·발송 이력). 다른 서비스의 DB 는 직접 조회하지 않는다
+- API 문서: 로컬 [Swagger UI](http://localhost:8086/swagger-ui/index.html), 서버는 Gateway 통합 Swagger (주소는 팀 Notion)
+- 기본 포트 / 헬스체크: `8086` (팀 포트표 확정값) / `http://localhost:8086/actuator/health`
 
-위 서비스 정보와 주소는 템플릿 값입니다.
-서비스 생성 후 실제 정보로 변경하세요.
+## 추가 실행 조건
 
-## 서비스 레포 생성 후
+- JDK 21
+- MySQL 에 `nirvana_notification` 스키마가 있어야 한다
+- 환경변수 `DB_USERNAME`, `DB_PASSWORD` (필요하면 `DB_URL`)
+- 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
+- Kafka 등 메시지 연결은 아직 없음 (추가 시 이 칸에 적는다)
 
-[서비스 초기 설정 가이드](docs/INITIAL_SETUP.md)에 따라 다음 항목을 변경합니다.
+## 이름 규칙
 
-- Gradle 프로젝트 이름
-- Java 패키지
-- 시작 클래스 이름
-- 애플리케이션 이름
-- 실행 포트
-- README의 서비스 정보
-
-애플리케이션 이름은 Config Repo의 서비스별 설정 파일 이름과 일치시킵니다.
-예시값을 그대로 적용하지 말고 담당 서비스의 이름과 포트를 확인하세요.
+| 항목 | 값 |
+| --- | --- |
+| Gradle 프로젝트 | nirvana-notification-service |
+| Java 패키지 | com.nirvana.notification |
+| 시작 클래스 | NotificationServiceApplication |
+| 애플리케이션 이름 | notification-service |
+| 배포 이름 (SERVICE_NAME) | notification |
 
 ## 로컬 실행
 
@@ -31,6 +32,7 @@
 - macOS와 Linux: `./gradlew bootRun`
 - Windows PowerShell: `.\gradlew.bat bootRun`
 - Windows Git Bash: `./gradlew bootRun`
+- DB 접속 정보는 환경변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 로 넣습니다. 레포에는 넣지 않습니다.
 - 기본 local 프로필은 Config Server 없이 시작하며 Swagger UI를 활성화합니다.
 - 다른 프로필에서는 API 문서와 Swagger UI가 기본으로 비활성화됩니다.
 
@@ -39,6 +41,12 @@
 - `SPRING_PROFILES_ACTIVE=config-server`로 설정합니다.
 - 로컬 Swagger UI도 함께 사용하려면 `local,config-server`로 설정합니다.
 - `CONFIG_SERVER_URL` 기본값은 `http://localhost:8888`입니다.
+
+## 배포
+
+- develop 에 머지 → 개발 서버(인프라 PC) 자동 배포
+- main 에 머지 → 서비스 서버(AWS) 자동 배포
+- 자세한 내용: [배포 설정 가이드](docs/DEPLOY_SETUP.md)
 
 ## 빌드·테스트
 
@@ -56,7 +64,6 @@ Windows PowerShell:
 
 JAR만 빌드하려면 bootJar를 사용합니다.
 현재 기본 CI는 develop·main 대상 PR에서 bootJar를 실행합니다.
-build에 포함된 테스트 실행과 CI의 실제 검사 범위는 구분해서 확인하세요.
 
 ## 개발 규칙
 
