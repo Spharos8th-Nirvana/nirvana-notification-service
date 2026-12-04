@@ -15,6 +15,10 @@
 - 환경변수 `DB_USERNAME`, `DB_PASSWORD` (필요하면 `DB_URL`)
 - 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
 - Kafka 등 메시지 연결은 아직 없음 (추가 시 이 칸에 적는다)
+- 앞으로 붙을 실행 조건 (기능 이슈에서 추가)
+  - 메일 발송 SMTP 설정: #5
+  - Kafka 이벤트 수신: #7
+  - MongoDB 알림 본문 저장: #7, #8
 
 ## 이름 규칙
 
@@ -25,6 +29,16 @@
 | 시작 클래스 | NotificationServiceApplication |
 | 애플리케이션 이름 | notification-service |
 | 배포 이름 (SERVICE_NAME) | notification |
+
+## 패키지 구조
+
+| 패키지 | 내용 |
+| --- | --- |
+| `common.response` | 공통 응답 `ApiResponse`, `ApiError`, `PageResponse` |
+| `common.exception` | `ErrorCode`, `CommonErrorCode`, `BusinessException`, `GlobalExceptionHandler` |
+
+- 기능 패키지(템플릿, 발송 이력, 수신 설정 등)는 기능 이슈에서 추가한다.
+- 시간은 UTC 로 저장한다 (팀 컨벤션 04). DB 접속 기본값도 `serverTimezone=UTC`.
 
 ## 로컬 실행
 
