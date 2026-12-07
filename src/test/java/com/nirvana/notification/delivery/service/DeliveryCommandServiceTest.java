@@ -8,7 +8,9 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,18 +22,22 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import com.nirvana.notification.common.enums.NotificationChannel;
 import com.nirvana.notification.common.exception.BusinessException;
 import com.nirvana.notification.delivery.dto.request.SendNotificationRequest;
 import com.nirvana.notification.delivery.dto.response.SendNotificationResponse;
 import com.nirvana.notification.delivery.entity.DeliveryStatus;
-import com.nirvana.notification.delivery.entity.NotificationChannel;
 import com.nirvana.notification.delivery.entity.NotificationDelivery;
 import com.nirvana.notification.delivery.exception.DeliveryErrorCode;
 import com.nirvana.notification.delivery.repository.NotificationDeliveryRepository;
+import com.nirvana.notification.template.entity.NotificationTemplate;
+import com.nirvana.notification.template.exception.TemplateErrorCode;
+import com.nirvana.notification.template.service.TemplateReader;
 
 @ExtendWith(MockitoExtension.class)
 class DeliveryCommandServiceTest {
 
+	private static final String TYPE = "AUTH_SIGNUP_CODE";
 	private static final String CODE = "482913";
 	private static final String ADDRESS = "abcdef@gmail.com";
 
@@ -39,17 +45,21 @@ class DeliveryCommandServiceTest {
 	private JavaMailSender mailSender;
 	@Mock
 	private NotificationDeliveryRepository deliveryRepository;
+	@Mock
+	private TemplateReader templateReader;
 
 	private DeliveryCommandService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new DeliveryCommandService(mailSender, deliveryRepository, "sender@example.com");
+		service = new DeliveryCommandService(mailSender, deliveryRepository, templateReader, "sender@example.com");
 	}
 
 	@Test
 	void send_성공하면_마스킹한_주소로_SUCCESS_이력을_남기고_인증번호는_저장하지_않는다() {
-		SendNotificationResponse response = service.send(request("AUTH_SIGNUP_CODE"));
+		givenActiveTemplate();
+
+		SendNotificationResponse response = service.send(request(Map.of("code", CODE)));
 
 		NotificationDelivery saved = savedDelivery();
 		assertThat(saved.getStatus()).isEqualTo(DeliveryStatus.SUCCESS);
@@ -60,28 +70,46 @@ class DeliveryCommandServiceTest {
 		assertThat(saved).hasNoNullFieldsOrPropertiesExcept(
 			"id", "notificationUuid", "receiverUuid", "failureReason", "createdAt", "updatedAt");
 		// 이력의 문자열 칸 어디에도 인증번호가 없다
-		assertThat(java.util.List.of(saved.getUuid(), saved.getTypeCode(), saved.getMaskedAddress()))
+		assertThat(List.of(saved.getUuid(), saved.getTypeCode(), saved.getMaskedAddress()))
 			.noneMatch(value -> value.contains(CODE));
 		assertThat(response.deliveryUuid()).isEqualTo(saved.getUuid());
 	}
 
 	@Test
-	void send_메일에는_auth와_같은_제목과_본문이_들어간다() {
-		service.send(request("AUTH_PASSWORD_RESET_CODE"));
+	void send_메일에는_템플릿의_제목과_변수를_채운_본문이_들어간다() {
+		givenActiveTemplate();
+
+		service.send(request(Map.of("code", CODE)));
 
 		ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
 		then(mailSender).should().send(captor.capture());
 		SimpleMailMessage mail = captor.getValue();
 		assertThat(mail.getTo()).containsExactly(ADDRESS);
-		assertThat(mail.getSubject()).isEqualTo("NIRVANA 비밀번호 재설정 인증번호");
+		assertThat(mail.getSubject()).isEqualTo("NIRVANA 회원가입 인증번호");
 		assertThat(mail.getText()).isEqualTo("인증번호: " + CODE + "\n5분 이내에 입력해주세요.");
 	}
 
 	@Test
+	void send_사용할_템플릿이_없으면_보내지_않고_SKIPPED_이력을_남기고_409() {
+		// 없는 템플릿과 사용 중지된 템플릿은 Reader 가 모두 빈 값으로 돌려준다
+		given(templateReader.findActiveTemplate(TYPE, NotificationChannel.EMAIL)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.send(request(Map.of("code", CODE))))
+			.extracting("errorCode").isEqualTo(DeliveryErrorCode.TEMPLATE_NOT_AVAILABLE);
+
+		then(mailSender).should(never()).send(any(SimpleMailMessage.class));
+		NotificationDelivery saved = savedDelivery();
+		assertThat(saved.getStatus()).isEqualTo(DeliveryStatus.SKIPPED);
+		assertThat(saved.getFailureReason()).isEqualTo("TEMPLATE_NOT_AVAILABLE");
+		assertThat(saved.getSentAt()).isNull();
+	}
+
+	@Test
 	void send_SMTP_실패면_FAILED_이력을_남기고_503() {
+		givenActiveTemplate();
 		willThrow(new MailSendException("smtp down " + ADDRESS)).given(mailSender).send(any(SimpleMailMessage.class));
 
-		assertThatThrownBy(() -> service.send(request("AUTH_SIGNUP_CODE")))
+		assertThatThrownBy(() -> service.send(request(Map.of("code", CODE))))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode").isEqualTo(DeliveryErrorCode.EMAIL_DELIVERY_FAILED);
 
@@ -94,26 +122,18 @@ class DeliveryCommandServiceTest {
 
 	@Test
 	void send_이력저장이_실패해도_메일이_나갔으면_성공으로_응답() {
+		givenActiveTemplate();
 		given(deliveryRepository.save(any())).willThrow(new IllegalStateException("db down"));
 
-		SendNotificationResponse response = service.send(request("AUTH_SIGNUP_CODE"));
+		SendNotificationResponse response = service.send(request(Map.of("code", CODE)));
 
 		assertThat(response.deliveryUuid()).isNotBlank();
 	}
 
 	@Test
-	void send_모르는_알림종류면_400이고_메일을_보내지_않는다() {
-		assertThatThrownBy(() -> service.send(request("UNKNOWN_TYPE")))
-			.extracting("errorCode").isEqualTo(DeliveryErrorCode.UNSUPPORTED_NOTIFICATION_TYPE);
-
-		then(mailSender).should(never()).send(any(SimpleMailMessage.class));
-		then(deliveryRepository).should(never()).save(any());
-	}
-
-	@Test
 	void send_EMAIL이_아닌_채널이면_400() {
 		SendNotificationRequest sms = new SendNotificationRequest(
-			"AUTH_SIGNUP_CODE", NotificationChannel.SMS, ADDRESS, null, Map.of("code", CODE));
+			TYPE, NotificationChannel.SMS, ADDRESS, null, Map.of("code", CODE));
 
 		assertThatThrownBy(() -> service.send(sms))
 			.extracting("errorCode").isEqualTo(DeliveryErrorCode.UNSUPPORTED_CHANNEL);
@@ -121,16 +141,27 @@ class DeliveryCommandServiceTest {
 
 	@Test
 	void send_인증번호가_없으면_400이고_메일을_보내지_않는다() {
-		SendNotificationRequest noCode = new SendNotificationRequest(
-			"AUTH_SIGNUP_CODE", NotificationChannel.EMAIL, ADDRESS, null, Map.of());
+		givenActiveTemplate();
 
-		assertThatThrownBy(() -> service.send(noCode))
-			.extracting("errorCode").isEqualTo(DeliveryErrorCode.MISSING_MESSAGE_VARIABLE);
+		assertThatThrownBy(() -> service.send(request(Map.of())))
+			.extracting("errorCode").isEqualTo(TemplateErrorCode.MISSING_MESSAGE_VARIABLE);
 		then(mailSender).should(never()).send(any(SimpleMailMessage.class));
 	}
 
-	private SendNotificationRequest request(String typeCode) {
-		return new SendNotificationRequest(typeCode, NotificationChannel.EMAIL, ADDRESS, null, Map.of("code", CODE));
+	private void givenActiveTemplate() {
+		NotificationTemplate template = NotificationTemplate.builder()
+			.typeCode(TYPE)
+			.channel(NotificationChannel.EMAIL)
+			.title("NIRVANA 회원가입 인증번호")
+			.content("인증번호: {{code}}\n5분 이내에 입력해주세요.")
+			.active(true)
+			.createdBy("admin-uuid")
+			.build();
+		given(templateReader.findActiveTemplate(TYPE, NotificationChannel.EMAIL)).willReturn(Optional.of(template));
+	}
+
+	private SendNotificationRequest request(Map<String, String> variables) {
+		return new SendNotificationRequest(TYPE, NotificationChannel.EMAIL, ADDRESS, null, variables);
 	}
 
 	private NotificationDelivery savedDelivery() {

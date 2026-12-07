@@ -3,6 +3,7 @@ package com.nirvana.notification.delivery.entity;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.nirvana.notification.common.enums.NotificationChannel;
 import com.nirvana.notification.common.persistence.ColumnTypes;
 import com.nirvana.notification.common.time.UtcDateTimes;
 
