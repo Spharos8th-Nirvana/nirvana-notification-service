@@ -32,13 +32,52 @@
 
 ## 패키지 구조
 
+기능별 폴더 안에 계층 폴더를 둔다. 한 기능의 파일을 한 곳에서 찾고 고치기 위해서다 (#12, 팀 컨벤션 05 "패키지 구조는 서비스 특성에 따라 조정").
+
+```text
+com.nirvana.notification
+├── common/          두 기능 이상이 쓰는 것 (응답·예외·시간·인증·이벤트 수신 공통)
+├── delivery/        발송·발송 이력·재발송 (#5, #9)
+├── template/        알림 템플릿 관리 (#6)
+├── notification/    이벤트 수신·알림 생성·조회·읽음 (#7, #8)
+└── setting/         수신 설정·마케팅 동의 사본 (#10)
+```
+
+- 기능 폴더 안: `controller` / `dto`(`request`, `response`) / `service` / `entity` / `repository` / `exception` / `client` / `consumer` 중 필요한 것만
+
+### 현재 있는 패키지
+
 | 패키지 | 내용 |
 | --- | --- |
 | `common.response` | 공통 응답 `ApiResponse`, `ApiError`, `PageResponse` |
 | `common.exception` | `ErrorCode`, `CommonErrorCode`, `BusinessException`, `GlobalExceptionHandler` |
 
-- 기능 패키지(템플릿, 발송 이력, 수신 설정 등)는 기능 이슈에서 추가한다.
-- 시간은 UTC 로 저장한다 (팀 컨벤션 04). DB 접속 기본값도 `serverTimezone=UTC`.
+### 규칙
+
+- 기능 폴더 이름은 API 리소스 기준
+  - `/api/v1/notifications`, `/api/v1/notification-settings`, `/api/v1/admin/notification-templates`, `/api/v1/admin/notification-deliveries`
+- 쓰지 않는 하위 폴더는 미리 만들지 않는다
+- 다른 기능의 데이터가 필요하면 그 기능의 Service·Reader 를 호출한다. Repository 를 직접 가져다 쓰지 않는다
+- 두 기능 이상이 쓰는 것만 `common/` 으로 올린다
+- JPA·MongoDB 스캔은 루트 패키지(`com.nirvana.notification`) 기준
+- 시간은 UTC 로 저장한다 (팀 컨벤션 04). DB 접속 기본값도 `serverTimezone=UTC`
+
+### 이벤트(Kafka) 코드 위치
+
+알림 서비스는 Kafka 이벤트를 받아 일하는 비중이 크다. 이벤트 계약(봉투·토픽·그룹·실패 처리)은 팀 통합 이벤트 문서를 따른다 (팀 컨벤션 09).
+
+| 무엇 | 위치 | 예 |
+| --- | --- | --- |
+| 소비자(`@KafkaListener`) | 그 이벤트로 일을 하는 기능 폴더의 `consumer/` | 마케팅 동의 변경 → `setting/consumer`, 예약·사찰·프로그램·결제 이벤트 → `notification/consumer` |
+| 공통 이벤트 봉투, 중복 수신 방지, 실패(DLT) 처리 | `common/` (두 기능 이상이 쓰므로) | 첫 이벤트 작업(#7 또는 #10)에서 만든다 |
+
+- 토픽 이름은 설정값(환경변수 기본값)으로 둔다. 코드에 박지 않는다
+- 같은 이벤트를 두 번 받아도 한 번만 처리되게 한다 (컨벤션 09 멱등성, 중복 발송 방지)
+
+### DB 이름
+
+- 테이블·컬럼 이름은 camelCase. `@Table`·`@Column` 이름은 DDL 과 글자 하나까지 같게 쓴다 (서버 MySQL 은 테이블 이름 대소문자를 구분)
+- `ddl-auto: none` 이므로 앱이 테이블을 만들지 않는다. 테이블은 DDL 로 먼저 만든다
 
 ## 로컬 실행
 
@@ -60,6 +99,9 @@
 
 - develop 에 머지 → 개발 서버(인프라 PC) 자동 배포
 - main 에 머지 → 서비스 서버(AWS) 자동 배포
+- 배포 후 헬스체크
+  - 개발 서버: Gateway 경유 `http://localhost:8080/notification-service/actuator/health` 가 UP
+  - 서비스 서버: Gateway 경유 `/notification-service/actuator/health` 가 UP (Gateway 주소는 팀 Notion)
 - 자세한 내용: [배포 설정 가이드](docs/DEPLOY_SETUP.md)
 
 ## 빌드·테스트
