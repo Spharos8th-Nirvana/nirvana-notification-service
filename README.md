@@ -18,8 +18,9 @@
 - 빌드할 때 환경변수 `NIRVANA_PACKAGES_USER`, `NIRVANA_PACKAGES_TOKEN`(`read:packages` 권한 토큰): 공통 패키지를 GitHub Packages 에서 받는다
 - 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
 - Kafka 등 메시지 연결은 아직 없음 (추가 시 이 칸에 적는다)
+- 메일 발송(Gmail SMTP): 환경변수 `GMAIL_SMTP_USERNAME`(발신 주소), `GMAIL_SMTP_APP_PASSWORD`(앱 비밀번호) (#5)
+  - auth 와 같은 이름이다. 값이 없으면 서비스는 뜨지만 발송이 실패해 503 을 돌려준다
 - 앞으로 붙을 실행 조건 (기능 이슈에서 추가)
-  - 메일 발송 SMTP 설정: #5
   - Kafka 이벤트 수신: #7
   - MongoDB 알림 본문 저장: #7, #8
 
@@ -54,6 +55,10 @@ com.nirvana.notification
 | --- | --- |
 | `common.response` | 공통 응답 `ApiResponse`, `ApiError`, `PageResponse` |
 | `common.exception` | `ErrorCode`, `CommonErrorCode`, `BusinessException`, `GlobalExceptionHandler` |
+| `common.time` | `UtcDateTimes` (UTC 현재 시각, 응답용 `Instant` 변환) |
+| `common.persistence` | `ColumnTypes` (DDL 칸 타입) |
+| `common.privacy` | `EmailMasker` (이메일 마스킹) |
+| `delivery` | 즉시 발송 내부 API `POST /internal/notifications/send`, 발송 이력 `notificationDeliveries` (#5) |
 
 ### 규칙
 
