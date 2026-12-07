@@ -13,6 +13,8 @@ public enum CommonErrorCode implements ErrorCode {
 	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해주세요."),
 	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "잘못된 요청입니다."),
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "인증 정보가 없습니다."),
+	// Gateway·다른 서비스를 거치지 않은 요청 (공통 내부 인증 필터, #14)
+	INVALID_INTERNAL_TOKEN(HttpStatus.UNAUTHORIZED, "내부 인증 정보가 올바르지 않습니다."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
