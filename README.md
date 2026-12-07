@@ -58,7 +58,12 @@ com.nirvana.notification
 | `common.time` | `UtcDateTimes` (UTC 현재 시각, 응답용 `Instant` 변환) |
 | `common.persistence` | `ColumnTypes` (DDL 칸 타입) |
 | `common.privacy` | `EmailMasker` (이메일 마스킹) |
+| `common.enums` | `NotificationChannel` (발송·템플릿이 함께 씀) |
+| `common.request` | `PageQuery` (목록 페이지 조건) |
 | `delivery` | 즉시 발송 내부 API `POST /internal/notifications/send`, 발송 이력 `notificationDeliveries` (#5) |
+| `template` | 관리자 템플릿 API `/api/v1/admin/notification-templates`, `notificationTemplates`, 본문 변수 `{{이름}}` (#6) |
+
+- 발송 문구는 템플릿에서 읽는다. 템플릿이 없거나 사용 중지면 보내지 않고 이력에 `SKIPPED`, 409 `TEMPLATE_NOT_AVAILABLE` (#6)
 
 ### 규칙
 
