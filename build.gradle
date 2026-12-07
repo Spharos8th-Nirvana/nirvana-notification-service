@@ -44,6 +44,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'  // JPA로 MySQL 사용
     implementation 'org.springframework.boot:spring-boot-starter-validation'  // 요청 DTO 입력값 검증 (@Valid)
     runtimeOnly 'com.mysql:mysql-connector-j'  // MySQL 드라이버
+    implementation 'org.springframework.boot:spring-boot-starter-mail'  // 인증번호 등 메일 발송 (SMTP)
     implementation 'com.nirvana:nirvana-internal-auth-filter:0.1.0'  // Gateway·서비스 간 요청의 내부 토큰 확인 (팀 공통)
     // =========================================================================
     // API 문서화 - OpenAPI / Swagger UI
