@@ -102,7 +102,6 @@ com.nirvana.notification
 - 배포 후 헬스체크
   - 개발 서버: Gateway 경유 `http://localhost:8080/notification-service/actuator/health` 가 UP
   - 서비스 서버: Gateway 경유 `/notification-service/actuator/health` 가 UP (Gateway 주소는 팀 Notion)
-- 자세한 내용: [배포 설정 가이드](docs/DEPLOY_SETUP.md)
 
 ## 빌드·테스트
 
