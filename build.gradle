@@ -14,6 +14,19 @@ java {
 
 repositories {
     mavenCentral()
+    // 팀 공통 내부 인증 필터 (GitHub Packages). 받으려면 read:packages 권한 토큰이 필요하다
+    maven {
+        url = uri('https://maven.pkg.github.com/spharos8th-nirvana/nirvana-internal-auth-filter')
+        credentials {
+            username = providers.environmentVariable('NIRVANA_PACKAGES_USER')
+                    .orElse(providers.environmentVariable('GITHUB_ACTOR')).getOrNull()
+            password = providers.environmentVariable('NIRVANA_PACKAGES_TOKEN')
+                    .orElse(providers.environmentVariable('GITHUB_TOKEN')).getOrNull()
+        }
+        content {
+            includeModule('com.nirvana', 'nirvana-internal-auth-filter')
+        }
+    }
 }
 
 dependencies {
@@ -31,6 +44,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'  // JPA로 MySQL 사용
     implementation 'org.springframework.boot:spring-boot-starter-validation'  // 요청 DTO 입력값 검증 (@Valid)
     runtimeOnly 'com.mysql:mysql-connector-j'  // MySQL 드라이버
+    implementation 'com.nirvana:nirvana-internal-auth-filter:0.1.0'  // Gateway·서비스 간 요청의 내부 토큰 확인 (팀 공통)
     // =========================================================================
     // API 문서화 - OpenAPI / Swagger UI
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'  // OpenAPI 문서 생성 및 Swagger UI 제공
@@ -45,4 +59,6 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 테스트 전용 가짜 값. 실제 INTERNAL_TOKEN_SECRET 과 분리한다
+    systemProperty 'INTERNAL_TOKEN_SECRET', 'test-internal-token-secret-0123456789'
 }

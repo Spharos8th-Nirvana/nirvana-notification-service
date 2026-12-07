@@ -13,6 +13,9 @@
 - JDK 21
 - MySQL 에 `nirvana_notification` 스키마가 있어야 한다
 - 환경변수 `DB_USERNAME`, `DB_PASSWORD` (필요하면 `DB_URL`)
+- 환경변수 `INTERNAL_TOKEN_SECRET`: Gateway 와 같은 값, 32자 이상. 없으면 서비스가 기동하지 않는다 (#14)
+  - Gateway 를 거친 요청과 서비스 간 `/internal/**` 요청은 `X-Internal-Token` 으로 확인한다 (팀 공통 패키지 `nirvana-internal-auth-filter`)
+- 빌드할 때 환경변수 `NIRVANA_PACKAGES_USER`, `NIRVANA_PACKAGES_TOKEN`(`read:packages` 권한 토큰): 공통 패키지를 GitHub Packages 에서 받는다
 - 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
 - Kafka 등 메시지 연결은 아직 없음 (추가 시 이 칸에 적는다)
 - 앞으로 붙을 실행 조건 (기능 이슈에서 추가)
