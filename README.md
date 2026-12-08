@@ -17,13 +17,16 @@
   - Gateway 를 거친 요청과 서비스 간 `/internal/**` 요청은 `X-Internal-Token` 으로 확인한다 (팀 공통 패키지 `nirvana-internal-auth-filter`)
 - 빌드할 때 환경변수 `NIRVANA_PACKAGES_USER`, `NIRVANA_PACKAGES_TOKEN`(`read:packages` 권한 토큰): 공통 패키지를 GitHub Packages 에서 받는다
 - 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
-- Kafka 등 메시지 연결은 아직 없음 (추가 시 이 칸에 적는다)
+- Kafka 이벤트 수신 (#7): 환경변수 `KAFKA_BOOTSTRAP_SERVERS` (기본 `localhost:9092`, auth 와 같은 이름)
+  - 구독: 마케팅 동의 변경 `AUTH_MARKETING_CONSENT_TOPIC` (기본 `nirvana.auth.marketing-consent-changed`), 그룹 `notification-marketing-consent`
+  - 처리 못 한 이벤트는 `nirvana.dlt.<그룹>` 토픽으로 보낸다. DLT 토픽이 자동 생성되지 않는 설정이면 미리 만든다 (원본과 파티션 수 같게)
+  - 로컬에서 Kafka 없이 띄우려면 `NOTIFICATION_KAFKA_LISTENER_ENABLED=false`
 - 메일 발송(Gmail SMTP): 환경변수 `GMAIL_SMTP_USERNAME`(발신 주소), `GMAIL_SMTP_APP_PASSWORD`(앱 비밀번호) (#5)
   - auth 와 같은 이름이다. 값이 없어도 서비스는 뜨고 헬스체크도 UP 이다. 발송만 실패해 503 을 돌려준다
   - 메일 헬스체크는 끈다. SMTP 장애가 서비스 전체를 DOWN 으로 만들지 않게 하기 위해서다 (#21)
 - 앞으로 붙을 실행 조건 (기능 이슈에서 추가)
-  - Kafka 이벤트 수신: #7
-  - MongoDB 알림 본문 저장: #7, #8
+  - 예약·사찰·프로그램·결제 이벤트 수신: #7 후속 (발행 쪽 준비 후)
+  - MongoDB 알림 본문 저장: #7 후속, #8
 
 ## 이름 규칙
 
@@ -61,8 +64,10 @@ com.nirvana.notification
 | `common.privacy` | `EmailMasker` (이메일 마스킹) |
 | `common.enums` | `NotificationChannel` (발송·템플릿이 함께 씀) |
 | `common.request` | `PageQuery` (목록 페이지 조건) |
+| `common.event` | 이벤트 봉투 읽기 `EventEnvelopeReader`, 중복 처리 막기 `EventDeduplicator`(`processedEvents`), 실패 재시도·DLT `KafkaErrorHandlingConfig` (#7) |
 | `delivery` | 즉시 발송 내부 API `POST /internal/notifications/send`, 발송 이력 `notificationDeliveries` (#5) |
 | `template` | 관리자 템플릿 API `/api/v1/admin/notification-templates`, `notificationTemplates`, 본문 변수 `{{이름}}` (#6) |
+| `setting` | 마케팅 동의 변경 이벤트 소비자, 발송용 사본 `marketingConsentReplicas` (#7) |
 
 - 발송 문구는 템플릿에서 읽는다. 템플릿이 없거나 사용 중지면 보내지 않고 이력에 `SKIPPED`, 409 `TEMPLATE_NOT_AVAILABLE` (#6)
 
@@ -83,7 +88,10 @@ com.nirvana.notification
 | 무엇 | 위치 | 예 |
 | --- | --- | --- |
 | 소비자(`@KafkaListener`) | 그 이벤트로 일을 하는 기능 폴더의 `consumer/` | 마케팅 동의 변경 → `setting/consumer`, 예약·사찰·프로그램·결제 이벤트 → `notification/consumer` |
-| 공통 이벤트 봉투, 중복 수신 방지, 실패(DLT) 처리 | `common/` (두 기능 이상이 쓰므로) | 첫 이벤트 작업(#7 또는 #10)에서 만든다 |
+| 공통 이벤트 봉투, 중복 수신 방지, 실패(DLT) 처리 | `common/event` (두 기능 이상이 쓰므로) | #7 에서 만듦 |
+
+- 실패 처리: 형식 오류(JSON 아님·필수 값 누락·모르는 schemaVersion)는 재시도 없이 DLT + WARN. 일시 오류(DB 등)는 1초부터 2배, 최대 60초 간격으로 10분 재시도 후 DLT + ERROR
+- 같은 토픽의 모르는 eventType 은 무시하고 커밋한다
 
 - 토픽 이름은 설정값(환경변수 기본값)으로 둔다. 코드에 박지 않는다
 - 같은 이벤트를 두 번 받아도 한 번만 처리되게 한다 (컨벤션 09 멱등성, 중복 발송 방지)

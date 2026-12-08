@@ -34,6 +34,29 @@ spring:
       "[mail.smtp.connectiontimeout]": 5000   # 메일 서버 응답 5초 넘으면 발송 실패(503)
       "[mail.smtp.timeout]": 5000
       "[mail.smtp.writetimeout]": 5000
+  # Kafka 이벤트 수신 (#7). 소비 설정은 팀 통합본 규칙, 키 이름은 auth 와 같다
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest   # 처음 붙을 때 토픽의 처음부터 읽음
+      enable-auto-commit: false     # 처리가 끝난 뒤에 커밋 (처리 전 유실 방지)
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record              # 메시지 한 건 처리할 때마다 커밋
+      auto-startup: ${NOTIFICATION_KAFKA_LISTENER_ENABLED:true}   # 로컬에서 Kafka 없이 띄우려면 false
+    # 처리하지 못한 이벤트를 DLT 로 보낼 때만 쓴다
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+
+# 구독할 토픽·그룹. 토픽 이름은 코드에 박지 않는다 (컨벤션 09)
+notification:
+  kafka:
+    marketing-consent:
+      topic: ${AUTH_MARKETING_CONSENT_TOPIC:nirvana.auth.marketing-consent-changed}
+      group-id: ${NOTIFICATION_MARKETING_CONSENT_GROUP_ID:notification-marketing-consent}
 
 management:
   health:
