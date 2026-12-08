@@ -13,8 +13,20 @@
 - JDK 21
 - MySQL 에 `nirvana_notification` 스키마가 있어야 한다
 - 환경변수 `DB_USERNAME`, `DB_PASSWORD` (필요하면 `DB_URL`)
+- 환경변수 `INTERNAL_TOKEN_SECRET`: Gateway 와 같은 값, 32자 이상. 없으면 서비스가 기동하지 않는다 (#14)
+  - Gateway 를 거친 요청과 서비스 간 `/internal/**` 요청은 `X-Internal-Token` 으로 확인한다 (팀 공통 패키지 `nirvana-internal-auth-filter`)
+- 빌드할 때 환경변수 `NIRVANA_PACKAGES_USER`, `NIRVANA_PACKAGES_TOKEN`(`read:packages` 권한 토큰): 공통 패키지를 GitHub Packages 에서 받는다
 - 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
-- Kafka 등 메시지 연결은 아직 없음 (추가 시 이 칸에 적는다)
+- Kafka 이벤트 수신 (#7): 환경변수 `KAFKA_BOOTSTRAP_SERVERS` (기본 `localhost:9092`, auth 와 같은 이름)
+  - 구독: 마케팅 동의 변경 `AUTH_MARKETING_CONSENT_TOPIC` (기본 `nirvana.auth.marketing-consent-changed`), 그룹 `notification-marketing-consent`
+  - 처리 못 한 이벤트는 `nirvana.dlt.<그룹>` 토픽으로 보낸다. DLT 토픽이 자동 생성되지 않는 설정이면 미리 만든다 (원본과 파티션 수 같게)
+  - 로컬에서 Kafka 없이 띄우려면 `NOTIFICATION_KAFKA_LISTENER_ENABLED=false`
+- 메일 발송(Gmail SMTP): 환경변수 `GMAIL_SMTP_USERNAME`(발신 주소), `GMAIL_SMTP_APP_PASSWORD`(앱 비밀번호) (#5)
+  - auth 와 같은 이름이다. 값이 없어도 서비스는 뜨고 헬스체크도 UP 이다. 발송만 실패해 503 을 돌려준다
+  - 메일 헬스체크는 끈다. SMTP 장애가 서비스 전체를 DOWN 으로 만들지 않게 하기 위해서다 (#21)
+- 앞으로 붙을 실행 조건 (기능 이슈에서 추가)
+  - 예약·사찰·프로그램·결제 이벤트 수신: #7 후속 (발행 쪽 준비 후)
+  - MongoDB 알림 본문 저장: #7 후속, #8
 
 ## 이름 규칙
 
@@ -25,6 +37,69 @@
 | 시작 클래스 | NotificationServiceApplication |
 | 애플리케이션 이름 | notification-service |
 | 배포 이름 (SERVICE_NAME) | notification |
+
+## 패키지 구조
+
+기능별 폴더 안에 계층 폴더를 둔다. 한 기능의 파일을 한 곳에서 찾고 고치기 위해서다 (#12, 팀 컨벤션 05 "패키지 구조는 서비스 특성에 따라 조정").
+
+```text
+com.nirvana.notification
+├── common/          두 기능 이상이 쓰는 것 (응답·예외·시간·인증·이벤트 수신 공통)
+├── delivery/        발송·발송 이력·재발송 (#5, #9)
+├── template/        알림 템플릿 관리 (#6)
+├── notification/    이벤트 수신·알림 생성·조회·읽음 (#7, #8)
+└── setting/         수신 설정·마케팅 동의 사본 (#10)
+```
+
+- 기능 폴더 안: `controller` / `dto`(`request`, `response`) / `service` / `entity` / `repository` / `exception` / `client` / `consumer` 중 필요한 것만
+
+### 현재 있는 패키지
+
+| 패키지 | 내용 |
+| --- | --- |
+| `common.response` | 공통 응답 `ApiResponse`, `ApiError`, `PageResponse` |
+| `common.exception` | `ErrorCode`, `CommonErrorCode`, `BusinessException`, `GlobalExceptionHandler` |
+| `common.time` | `UtcDateTimes` (UTC 현재 시각, 응답용 `Instant` 변환) |
+| `common.persistence` | `ColumnTypes` (DDL 칸 타입) |
+| `common.privacy` | `EmailMasker` (이메일 마스킹) |
+| `common.enums` | `NotificationChannel` (발송·템플릿이 함께 씀) |
+| `common.request` | `PageQuery` (목록 페이지 조건) |
+| `common.event` | 이벤트 봉투 읽기 `EventEnvelopeReader`, 중복 처리 막기 `EventDeduplicator`(`processedEvents`), 실패 재시도·DLT `KafkaErrorHandlingConfig` (#7) |
+| `delivery` | 즉시 발송 내부 API `POST /internal/notifications/send`, 발송 이력 `notificationDeliveries` (#5) |
+| `template` | 관리자 템플릿 API `/api/v1/admin/notification-templates`, `notificationTemplates`, 본문 변수 `{{이름}}` (#6) |
+| `setting` | 마케팅 동의 변경 이벤트 소비자, 발송용 사본 `marketingConsentReplicas` (#7) |
+
+- 발송 문구는 템플릿에서 읽는다. 템플릿이 없거나 사용 중지면 보내지 않고 이력에 `SKIPPED`, 409 `TEMPLATE_NOT_AVAILABLE` (#6)
+
+### 규칙
+
+- 기능 폴더 이름은 API 리소스 기준
+  - `/api/v1/notifications`, `/api/v1/notification-settings`, `/api/v1/admin/notification-templates`, `/api/v1/admin/notification-deliveries`
+- 쓰지 않는 하위 폴더는 미리 만들지 않는다
+- 다른 기능의 데이터가 필요하면 그 기능의 Service·Reader 를 호출한다. Repository 를 직접 가져다 쓰지 않는다
+- 두 기능 이상이 쓰는 것만 `common/` 으로 올린다
+- JPA·MongoDB 스캔은 루트 패키지(`com.nirvana.notification`) 기준
+- 시간은 UTC 로 저장한다 (팀 컨벤션 04). DB 접속 기본값도 `serverTimezone=UTC`
+
+### 이벤트(Kafka) 코드 위치
+
+알림 서비스는 Kafka 이벤트를 받아 일하는 비중이 크다. 이벤트 계약(봉투·토픽·그룹·실패 처리)은 팀 통합 이벤트 문서를 따른다 (팀 컨벤션 09).
+
+| 무엇 | 위치 | 예 |
+| --- | --- | --- |
+| 소비자(`@KafkaListener`) | 그 이벤트로 일을 하는 기능 폴더의 `consumer/` | 마케팅 동의 변경 → `setting/consumer`, 예약·사찰·프로그램·결제 이벤트 → `notification/consumer` |
+| 공통 이벤트 봉투, 중복 수신 방지, 실패(DLT) 처리 | `common/event` (두 기능 이상이 쓰므로) | #7 에서 만듦 |
+
+- 실패 처리: 형식 오류(JSON 아님·필수 값 누락·모르는 schemaVersion)는 재시도 없이 DLT + WARN. 일시 오류(DB 등)는 1초부터 2배, 최대 60초 간격으로 10분 재시도 후 DLT + ERROR
+- 같은 토픽의 모르는 eventType 은 무시하고 커밋한다
+
+- 토픽 이름은 설정값(환경변수 기본값)으로 둔다. 코드에 박지 않는다
+- 같은 이벤트를 두 번 받아도 한 번만 처리되게 한다 (컨벤션 09 멱등성, 중복 발송 방지)
+
+### DB 이름
+
+- 테이블·컬럼 이름은 camelCase. `@Table`·`@Column` 이름은 DDL 과 글자 하나까지 같게 쓴다 (서버 MySQL 은 테이블 이름 대소문자를 구분)
+- `ddl-auto: none` 이므로 앱이 테이블을 만들지 않는다. 테이블은 DDL 로 먼저 만든다
 
 ## 로컬 실행
 
@@ -46,7 +121,9 @@
 
 - develop 에 머지 → 개발 서버(인프라 PC) 자동 배포
 - main 에 머지 → 서비스 서버(AWS) 자동 배포
-- 자세한 내용: [배포 설정 가이드](docs/DEPLOY_SETUP.md)
+- 배포 후 헬스체크
+  - 개발 서버: Gateway 경유 `http://localhost:8080/notification-service/actuator/health` 가 UP
+  - 서비스 서버: Gateway 경유 `/notification-service/actuator/health` 가 UP (Gateway 주소는 팀 Notion)
 
 ## 빌드·테스트
 
