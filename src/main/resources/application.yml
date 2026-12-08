@@ -35,6 +35,12 @@ spring:
       "[mail.smtp.timeout]": 5000
       "[mail.smtp.writetimeout]": 5000
 
+management:
+  health:
+    mail:
+      # SMTP 장애가 서비스 전체를 DOWN 으로 만들지 않게 끈다. 메일 실패는 발송 API 503 으로 드러난다 (#21)
+      enabled: false
+
 eureka:
   client:
     enabled: false   # 로컬에서는 Eureka 없이 실행 (서버는 aws 프로필에서 켠다)
