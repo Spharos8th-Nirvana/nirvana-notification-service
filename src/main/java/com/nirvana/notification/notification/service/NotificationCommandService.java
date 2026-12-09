@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -14,12 +15,14 @@ import com.nirvana.notification.common.enums.NotificationChannel;
 import com.nirvana.notification.common.event.EventDeduplicator;
 import com.nirvana.notification.common.event.EventEnvelope;
 import com.nirvana.notification.common.exception.BusinessException;
+import com.nirvana.notification.delivery.service.DeliveryHistoryRecorder;
 import com.nirvana.notification.notification.client.TempleOperatorClient;
 import com.nirvana.notification.notification.dto.NotificationContent;
 import com.nirvana.notification.notification.dto.response.NotificationResponse;
 import com.nirvana.notification.notification.dto.response.ReadAllResponse;
 import com.nirvana.notification.notification.entity.Notification;
 import com.nirvana.notification.notification.repository.NotificationRepository;
+import com.nirvana.notification.setting.service.ReceivePolicy;
 import com.nirvana.notification.template.entity.NotificationTemplate;
 import com.nirvana.notification.template.service.TemplateReader;
 import com.nirvana.notification.template.service.TemplateRenderer;
@@ -41,6 +44,8 @@ public class NotificationCommandService {
 	private final TempleOperatorClient templeOperatorClient;
 	private final NotificationRepository notificationRepository;
 	private final NotificationReader notificationReader;
+	private final ReceivePolicy receivePolicy;
+	private final DeliveryHistoryRecorder deliveryHistoryRecorder;
 
 	// 내 알림 한 건을 읽음으로 바꾼다 (#8). 남의 알림이면 없는 것과 같은 예외
 	public NotificationResponse readNotification(UUID receiverUuid, UUID notificationUuid) {
@@ -55,19 +60,23 @@ public class NotificationCommandService {
 	}
 
 	// 이용자 한 명에게 알림을 만든다 (예약·결제 이벤트)
+	// 이용자가 수신 설정을 꺼 둔 알림은 만들지 않고 이력에 SKIPPED 로 남긴다 (#10)
 	public void notifyUser(EventEnvelope envelope, String userUuid, NotificationContent content) {
-		notifyReceivers(envelope, () -> List.of(userUuid), content);
+		notifyReceivers(envelope, () -> List.of(userUuid), content,
+			receiverUuid -> receivePolicy.isReceivable(receiverUuid, content.typeCode(), NotificationChannel.IN_APP));
 	}
 
 	// 사찰 운영자 모두에게 알림을 만든다 (사찰 상태 변경, 관리자 프로그램 중지)
+	// 수신 설정은 이용자용이라 운영자 알림에는 적용하지 않는다
 	public void notifyTempleOperators(EventEnvelope envelope, String templeUuid, NotificationContent content) {
-		notifyReceivers(envelope, () -> templeOperatorClient.listOperatorUuids(templeUuid), content);
+		notifyReceivers(envelope, () -> templeOperatorClient.listOperatorUuids(templeUuid), content,
+			receiverUuid -> true);
 	}
 
-	// 처음 받은 이벤트만, 템플릿이 있을 때만 받는 사람마다 알림을 저장한다
+	// 처음 받은 이벤트만, 템플릿이 있을 때만, 받기로 한 사람마다 알림을 저장한다
 	// 받는 사람 조회는 중복 확인 뒤에 한다 (이미 처리한 이벤트로 다른 서비스를 부르지 않게)
 	private void notifyReceivers(EventEnvelope envelope, Supplier<List<String>> receivers,
-		NotificationContent content) {
+		NotificationContent content, Predicate<String> receivable) {
 		if (!eventDeduplicator.markFirstProcessing(envelope)) {
 			log.info("Duplicate event ignored. eventId={} eventType={}", envelope.eventId(), envelope.eventType());
 			return;
@@ -77,8 +86,19 @@ public class NotificationCommandService {
 			return;
 		}
 		for (String receiverUuid : receivers.get()) {
+			if (!receivable.test(receiverUuid)) {
+				skipByReceiveSetting(receiverUuid, content);
+				continue;
+			}
 			insertIfAbsent(newNotification(envelope, receiverUuid, content, text.get()));
 		}
+	}
+
+	// 수신 설정이 꺼져 있어 보내지 않았다는 기록을 남긴다. 받는 사람 uuid 는 로그에 쓰지 않는다
+	private void skipByReceiveSetting(String receiverUuid, NotificationContent content) {
+		log.info("In-app notification skipped: receive setting off. type={}", content.typeCode());
+		deliveryHistoryRecorder.recordSkipped(receiverUuid, content.typeCode(), NotificationChannel.IN_APP,
+			DeliveryHistoryRecorder.RECEIVE_DISABLED);
 	}
 
 	// 앱 알림 템플릿에 값을 넣어 제목·본문을 만든다. 템플릿이 없거나 변수가 맞지 않으면 비어 있다

@@ -78,13 +78,19 @@ com.nirvana.notification
 | `common.event` | 이벤트 봉투 읽기 `EventEnvelopeReader`, 중복 처리 막기 `EventDeduplicator`(`processedEvents`), 실패 재시도·DLT `KafkaErrorHandlingConfig` (#7) |
 | `delivery` | 즉시 발송 내부 API `POST /internal/notifications/send`, 발송 이력 `notificationDeliveries` (#5) |
 | `template` | 관리자 템플릿 API `/api/v1/admin/notification-templates`, `notificationTemplates`, 본문 변수 `{{이름}}` (#6) |
-| `setting` | 마케팅 동의 변경 이벤트 소비자, 발송용 사본 `marketingConsentReplicas` (#7) |
+| `setting` | 마케팅 동의 변경 이벤트 소비자, 발송용 사본 `marketingConsentReplicas` (#7), 수신 설정 API `/api/v1/notification-settings` (#10) |
 | `notification` | 예약·사찰·프로그램·결제 이벤트 소비자, 앱 알림 저장 (MongoDB `notifications`), 사찰 운영자 조회 client (지금은 Stub) (#7), 내 알림함 API `/api/v1/notifications` (#8) |
 
 - 앱 알림함 API (#8): 이용자·운영자(ADMIN 제외)가 자기 알림만 본다. 남의 알림은 없는 것과 같게 404 `NOTIFICATION_NOT_FOUND`
   - `GET /api/v1/notifications?page=&size=` 최신순 목록, `GET /api/v1/notifications/{notificationUuid}` 상세(읽음 처리 안 함)
   - `GET /api/v1/notifications/unread-count` 안 읽은 개수
   - `PATCH /api/v1/notifications/{notificationUuid}/read` 읽음, `PATCH /api/v1/notifications/read-all` 전체 읽음
+- 수신 설정 API (#10): 이용자(USER)만. 바꾼 항목만 행으로 저장하고 행이 없으면 켜짐
+  - `GET /api/v1/notification-settings` 종류(`TRANSACTION`·`REMINDER`)×채널 전체, `PATCH /api/v1/notification-settings` 바꿀 항목만 전송
+  - 거래 알림(`TRANSACTION`)의 앱 알림함(`IN_APP`)은 끌 수 없다 (400 `SETTING_NOT_CHANGEABLE`)
+  - 알림 종류별 분류는 `ReceivePolicy` 에 있다. 기한 임박(`VIRTUAL_ACCOUNT_DEPOSIT_DUE_SOON`)만 `REMINDER`, 나머지는 `TRANSACTION`
+  - 꺼 둔 이용자의 앱 알림은 만들지 않고 이력에 `SKIPPED`(`RECEIVE_DISABLED`). 운영자 알림과 인증번호 메일에는 적용하지 않는다
+  - 이메일·SMS 설정은 저장만 한다 (이벤트로 이메일·SMS 를 보내는 곳이 아직 없음). 마케팅 동의 사본 확인은 마케팅 알림을 만들 때 구현
 - 발송 문구는 템플릿에서 읽는다. 템플릿이 없거나 사용 중지면 보내지 않고 이력에 `SKIPPED`, 409 `TEMPLATE_NOT_AVAILABLE` (#6)
 
 ### 규칙
