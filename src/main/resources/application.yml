@@ -34,9 +34,9 @@ spring:
       "[mail.smtp.connectiontimeout]": 5000   # 메일 서버 응답 5초 넘으면 발송 실패(503)
       "[mail.smtp.timeout]": 5000
       "[mail.smtp.writetimeout]": 5000
-  # 앱 알림함 본문 (#7). 접속 문자열은 인프라 안내의 env 이름을 쓴다. DB 이름은 DDL 주석의 nirvana_notification
+  # 앱 알림함 본문 (#7). 접속 문자열은 env MONGO_URI 로 받는다. DB 이름은 DDL 주석의 nirvana_notification
   mongodb:
-    uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017}
+    uri: ${MONGO_URI:mongodb://localhost:27017}
     database: nirvana_notification
   # Kafka 이벤트 수신 (#7). 소비 설정은 팀 통합본 규칙, 키 이름은 auth 와 같다
   kafka:

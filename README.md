@@ -33,7 +33,7 @@
 - 메일 발송(Gmail SMTP): 환경변수 `GMAIL_SMTP_USERNAME`(발신 주소), `GMAIL_SMTP_APP_PASSWORD`(앱 비밀번호) (#5)
   - auth 와 같은 이름이다. 값이 없어도 서비스는 뜨고 헬스체크도 UP 이다. 발송만 실패해 503 을 돌려준다
   - 메일 헬스체크는 끈다. SMTP 장애가 서비스 전체를 DOWN 으로 만들지 않게 하기 위해서다 (#21)
-- MongoDB 앱 알림함 (#7): 환경변수 `SPRING_DATA_MONGODB_URI` (인프라 안내와 같은 이름), DB 이름 `nirvana_notification`, 컬렉션 `notifications`
+- MongoDB 앱 알림함 (#7): 환경변수 `MONGO_URI`, DB 이름 `nirvana_notification`, 컬렉션 `notifications`
   - 값이 없어도 서비스는 뜬다. 알림 저장만 실패하고 이벤트는 재시도 뒤 DLT 로 간다
   - Mongo 헬스체크는 기본 끔. 연결을 확인한 서버에서 `MANAGEMENT_HEALTH_MONGO_ENABLED=true`
   - 인덱스는 앱이 만들지 않는다 (기동 때 Mongo 연결이 필요해져서). 알림 목록(#8)용으로 한 번 만든다: `db.notifications.createIndex({receiverUuid: 1, createdAt: -1})`
