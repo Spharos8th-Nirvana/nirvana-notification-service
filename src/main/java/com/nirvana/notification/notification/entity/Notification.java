@@ -58,6 +58,17 @@ public class Notification {
 		this.createdAt = Instant.now();
 	}
 
+	// 읽음 처리한다. 이미 읽은 알림은 처음 읽은 시각을 그대로 둔다 (다시 눌러도 시각이 바뀌지 않게)
+	public void markRead(Instant now) {
+		if (readAt == null) {
+			readAt = now;
+		}
+	}
+
+	public boolean isRead() {
+		return readAt != null;
+	}
+
 	// 이벤트 id 와 받는 사람으로 uuid 를 만든다. 컨벤션(무작위 uuid)과 다르게 둔 이유는 중복 방지
 	// (MySQL processedEvents 와 Mongo 저장이 한 트랜잭션이 아니어서, 재처리 때 같은 문서를 다시 넣지 않게 한다)
 	static String uuidOf(String sourceEventId, String receiverUuid) {
