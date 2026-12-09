@@ -28,11 +28,13 @@ import org.springframework.dao.DuplicateKeyException;
 import com.nirvana.notification.common.enums.NotificationChannel;
 import com.nirvana.notification.common.event.EventDeduplicator;
 import com.nirvana.notification.common.event.EventEnvelope;
+import com.nirvana.notification.delivery.service.DeliveryHistoryRecorder;
 import com.nirvana.notification.notification.client.TempleOperatorClient;
 import com.nirvana.notification.notification.dto.NotificationContent;
 import com.nirvana.notification.notification.entity.Notification;
 import com.nirvana.notification.notification.entity.NotificationTargetType;
 import com.nirvana.notification.notification.repository.NotificationRepository;
+import com.nirvana.notification.setting.service.ReceivePolicy;
 import com.nirvana.notification.template.entity.NotificationTemplate;
 import com.nirvana.notification.template.service.TemplateReader;
 
@@ -52,6 +54,10 @@ class NotificationCommandServiceTest {
 	private TempleOperatorClient templeOperatorClient;
 	@Mock
 	private NotificationRepository notificationRepository;
+	@Mock
+	private ReceivePolicy receivePolicy;
+	@Mock
+	private DeliveryHistoryRecorder deliveryHistoryRecorder;
 	@InjectMocks
 	private NotificationCommandService service;
 
@@ -64,6 +70,29 @@ class NotificationCommandServiceTest {
 			.willAnswer(invocation -> processedEventIds.add(invocation.<EventEnvelope>getArgument(0).eventId()));
 		given(templateReader.findActiveTemplate(TYPE, NotificationChannel.IN_APP))
 			.willReturn(Optional.of(template("예약이 취소되었습니다. 환불 {{refundAmount}}원")));
+		given(receivePolicy.isReceivable(any(), any(), any())).willReturn(true);
+	}
+
+	@Test
+	void notifyUser_수신_설정을_꺼_둔_이용자는_알림을_만들지_않고_SKIPPED_로_남긴다() {
+		given(receivePolicy.isReceivable("user-1", TYPE, NotificationChannel.IN_APP)).willReturn(false);
+
+		service.notifyUser(envelope("e-1"), "user-1", CONTENT);
+
+		then(notificationRepository).should(never()).insert(any(Notification.class));
+		then(deliveryHistoryRecorder).should().recordSkipped("user-1", TYPE, NotificationChannel.IN_APP,
+			DeliveryHistoryRecorder.RECEIVE_DISABLED);
+	}
+
+	@Test
+	void notifyTempleOperators_수신_설정과_상관없이_운영자_알림을_만든다() {
+		given(receivePolicy.isReceivable(any(), any(), any())).willReturn(false);
+		given(templeOperatorClient.listOperatorUuids("temple-1")).willReturn(List.of("op-1"));
+
+		service.notifyTempleOperators(envelope("e-1"), "temple-1", CONTENT);
+
+		captureInserted(1);
+		then(deliveryHistoryRecorder).shouldHaveNoInteractions();
 	}
 
 	@Test
