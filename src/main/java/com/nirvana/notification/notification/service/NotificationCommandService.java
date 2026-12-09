@@ -1,7 +1,9 @@
 package com.nirvana.notification.notification.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -14,6 +16,8 @@ import com.nirvana.notification.common.event.EventEnvelope;
 import com.nirvana.notification.common.exception.BusinessException;
 import com.nirvana.notification.notification.client.TempleOperatorClient;
 import com.nirvana.notification.notification.dto.NotificationContent;
+import com.nirvana.notification.notification.dto.response.NotificationResponse;
+import com.nirvana.notification.notification.dto.response.ReadAllResponse;
 import com.nirvana.notification.notification.entity.Notification;
 import com.nirvana.notification.notification.repository.NotificationRepository;
 import com.nirvana.notification.template.entity.NotificationTemplate;
@@ -23,7 +27,7 @@ import com.nirvana.notification.template.service.TemplateRenderer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-// 이벤트로 앱 알림을 만든다 (#7). 문구는 관리자가 등록한 IN_APP 템플릿을 쓴다 (#6)
+// 이벤트로 앱 알림을 만들고(#7), 이용자가 읽음 처리한다(#8). 문구는 관리자가 등록한 IN_APP 템플릿을 쓴다 (#6)
 // 중복: processedEvents 기록(MySQL 트랜잭션)과 알림 uuid 고정(Mongo)으로 두 번 막는다
 // Mongo 저장이 실패하면 예외로 트랜잭션이 되돌려져 Kafka 가 다시 보낸다
 @Slf4j
@@ -36,6 +40,19 @@ public class NotificationCommandService {
 	private final TemplateReader templateReader;
 	private final TempleOperatorClient templeOperatorClient;
 	private final NotificationRepository notificationRepository;
+	private final NotificationReader notificationReader;
+
+	// 내 알림 한 건을 읽음으로 바꾼다 (#8). 남의 알림이면 없는 것과 같은 예외
+	public NotificationResponse readNotification(UUID receiverUuid, UUID notificationUuid) {
+		Notification notification = notificationReader.getMyNotification(receiverUuid, notificationUuid);
+		notification.markRead(Instant.now());
+		return NotificationResponse.from(notificationRepository.save(notification));
+	}
+
+	// 내 안 읽은 알림을 모두 읽음으로 바꾼다 (#8)
+	public ReadAllResponse readAllNotifications(UUID receiverUuid) {
+		return ReadAllResponse.of(notificationRepository.markAllRead(receiverUuid.toString(), Instant.now()));
+	}
 
 	// 이용자 한 명에게 알림을 만든다 (예약·결제 이벤트)
 	public void notifyUser(EventEnvelope envelope, String userUuid, NotificationContent content) {
