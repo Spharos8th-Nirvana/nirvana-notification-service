@@ -93,7 +93,7 @@ com.nirvana.notification
   - 이메일·SMS 설정은 저장만 한다 (이벤트로 이메일·SMS 를 보내는 곳이 아직 없음). 마케팅 동의 사본 확인은 마케팅 알림을 만들 때 구현
 - 발송 문구는 템플릿에서 읽는다. 템플릿이 없거나 사용 중지면 보내지 않고 이력에 `SKIPPED`, 409 `TEMPLATE_NOT_AVAILABLE` (#6)
 - 발송 이력 관리자 API (#9): ADMIN 만. 이벤트로 만든 앱 알림은 저장 때 `SUCCESS` 로 기록한다
-  - `GET /api/v1/admin/notification-deliveries` 목록(`status`·`typeCode`·`channel`·`from`·`to` 필터, `from` 이상 `to` 미만), `GET .../{deliveryUuid}` 상세
+  - `GET /api/v1/admin/notification-deliveries` 목록(`status`·`typeCode`·`channel`·`from`·`to` 필터, `from` 이상 `to` 이하), `GET .../{deliveryUuid}` 상세
   - `POST .../{deliveryUuid}/resend` 재발송. 앱 알림이 연결된 `FAILED` 건만, 알림 문서가 있으면 `SUCCESS` 로 바로잡는다. 이미 성공한 건은 409 `ALREADY_DELIVERED`
   - 메일은 받는 주소 원문·본문을 저장하지 않아 재발송할 수 없다 (409 `RESEND_NOT_SUPPORTED`)
 
