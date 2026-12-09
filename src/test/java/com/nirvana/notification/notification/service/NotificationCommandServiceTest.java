@@ -92,7 +92,7 @@ class NotificationCommandServiceTest {
 		service.notifyTempleOperators(envelope("e-1"), "temple-1", CONTENT);
 
 		captureInserted(1);
-		then(deliveryHistoryRecorder).shouldHaveNoInteractions();
+		then(deliveryHistoryRecorder).should(never()).recordSkipped(any(), any(), any(), any());
 	}
 
 	@Test
@@ -105,6 +105,7 @@ class NotificationCommandServiceTest {
 		assertThat(saved.getTargetType()).isEqualTo(NotificationTargetType.BOOKING);
 		assertThat(saved.getTargetUuid()).isEqualTo("booking-1");
 		assertThat(saved.getReadAt()).isNull();
+		then(deliveryHistoryRecorder).should().recordSuccess(saved.getUuid(), "user-1", TYPE, NotificationChannel.IN_APP);
 	}
 
 	@Test
@@ -122,6 +123,7 @@ class NotificationCommandServiceTest {
 		service.notifyUser(envelope("e-1"), "user-1", CONTENT);
 
 		captureInserted(1);
+		then(deliveryHistoryRecorder).should(never()).recordSuccess(any(), any(), any(), any());
 	}
 
 	@Test

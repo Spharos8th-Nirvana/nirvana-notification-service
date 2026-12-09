@@ -64,15 +64,24 @@ public class NotificationDelivery {
 	private LocalDateTime updatedAt;
 
 	@Builder
-	private NotificationDelivery(String receiverUuid, String typeCode, String maskedAddress,
-		NotificationChannel channel, DeliveryStatus status, String failureReason, LocalDateTime sentAt) {
+	private NotificationDelivery(String notificationUuid, String receiverUuid, String typeCode,
+		String maskedAddress, NotificationChannel channel, DeliveryStatus status, String failureReason,
+		LocalDateTime sentAt) {
 		this.uuid = UUID.randomUUID().toString();
+		this.notificationUuid = notificationUuid;
 		this.receiverUuid = receiverUuid;
 		this.typeCode = typeCode;
 		this.maskedAddress = maskedAddress;
 		this.channel = channel;
 		this.status = status;
 		this.failureReason = failureReason;
+		this.sentAt = sentAt;
+	}
+
+	// 재발송이 끝나 앱 알림이 도착한 것으로 확인됐다. 이전 실패 사유는 지운다 (#9)
+	public void markDelivered(LocalDateTime sentAt) {
+		this.status = DeliveryStatus.SUCCESS;
+		this.failureReason = null;
 		this.sentAt = sentAt;
 	}
 

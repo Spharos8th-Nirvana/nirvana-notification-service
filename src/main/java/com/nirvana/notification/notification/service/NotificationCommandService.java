@@ -140,7 +140,11 @@ public class NotificationCommandService {
 			notificationRepository.insert(notification);
 		} catch (DuplicateKeyException e) {
 			log.info("Notification already exists. notificationUuid={}", notification.getUuid());
+			return;
 		}
+		// 새로 저장한 알림만 성공으로 남긴다. 재처리로 이미 있던 알림은 이력을 다시 만들지 않는다 (#9)
+		deliveryHistoryRecorder.recordSuccess(notification.getUuid(), notification.getReceiverUuid(),
+			notification.getTypeCode(), NotificationChannel.IN_APP);
 	}
 
 	// 템플릿에 값을 넣은 결과
