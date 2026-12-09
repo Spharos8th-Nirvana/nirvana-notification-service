@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 import com.nirvana.notification.common.event.EventEnvelope;
 import com.nirvana.notification.common.event.EventEnvelopeReader;
-import com.nirvana.notification.common.event.InvalidEventException;
 import com.nirvana.notification.setting.dto.event.MarketingConsentChangedPayload;
 import com.nirvana.notification.setting.service.MarketingConsentReplicaCommandService;
 
@@ -32,17 +31,8 @@ public class MarketingConsentConsumer {
 			log.debug("Unhandled event type ignored. eventType={}", envelope.eventType());
 			return;
 		}
-		validateSchemaVersion(envelope);
-		MarketingConsentChangedPayload payload =
-			envelopeReader.readPayload(envelope, MarketingConsentChangedPayload.class);
-		payload.validate();
+		MarketingConsentChangedPayload payload = envelopeReader.readValidPayload(envelope,
+			MarketingConsentChangedPayload.SCHEMA_VERSION, MarketingConsentChangedPayload.class);
 		replicaCommandService.applyConsentChange(envelope, payload);
-	}
-
-	// 아는 버전(1)만 처리한다. 모르는 버전은 해석할 수 없으니 형식 오류(DLT)
-	private void validateSchemaVersion(EventEnvelope envelope) {
-		if (envelope.schemaVersion() != MarketingConsentChangedPayload.SCHEMA_VERSION) {
-			throw new InvalidEventException("Unknown schemaVersion " + envelope.schemaVersion());
-		}
 	}
 }

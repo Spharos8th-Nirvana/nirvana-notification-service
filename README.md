@@ -18,15 +18,26 @@
 - 빌드할 때 환경변수 `NIRVANA_PACKAGES_USER`, `NIRVANA_PACKAGES_TOKEN`(`read:packages` 권한 토큰): 공통 패키지를 GitHub Packages 에서 받는다
 - 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
 - Kafka 이벤트 수신 (#7): 환경변수 `KAFKA_BOOTSTRAP_SERVERS` (기본 `localhost:9092`, auth 와 같은 이름)
-  - 구독: 마케팅 동의 변경 `AUTH_MARKETING_CONSENT_TOPIC` (기본 `nirvana.auth.marketing-consent-changed`), 그룹 `notification-marketing-consent`
-  - 처리 못 한 이벤트는 `nirvana.dlt.<그룹>` 토픽으로 보낸다. DLT 토픽이 자동 생성되지 않는 설정이면 미리 만든다 (원본과 파티션 수 같게)
+  - 구독 (토픽 기본값은 팀 통합본 12/07, 환경변수로 바꿀 수 있음)
+
+    | 이벤트 | 토픽 기본값 | 그룹 |
+    | --- | --- | --- |
+    | 3 마케팅 동의 변경 | `nirvana.auth.marketing-consent-changed` | `notification-marketing-consent` |
+    | 16·17·18 예약 취소·확정·이용완료 | `nirvana.booking.booking-lifecycle` | `notification-booking` |
+    | 19 사찰 운영 상태 변경 | `nirvana.temple.temple-status-changed` | `notification-temple` |
+    | 21 관리자 프로그램 중지 | `nirvana.program.program-admin-suspended` | `notification-program` |
+    | 8~12 가상계좌·환불 | `nirvana.payment.<이벤트 kebab>` 5개 | `notification-payment` |
+
+  - 처리 못 한 이벤트는 `nirvana.dlt.<그룹>` 토픽으로 보낸다 (위 그룹 5개 → DLT 5개). 토픽이 자동 생성되지 않는 설정이면 미리 만든다 (원본과 파티션 수 같게)
   - 로컬에서 Kafka 없이 띄우려면 `NOTIFICATION_KAFKA_LISTENER_ENABLED=false`
 - 메일 발송(Gmail SMTP): 환경변수 `GMAIL_SMTP_USERNAME`(발신 주소), `GMAIL_SMTP_APP_PASSWORD`(앱 비밀번호) (#5)
   - auth 와 같은 이름이다. 값이 없어도 서비스는 뜨고 헬스체크도 UP 이다. 발송만 실패해 503 을 돌려준다
   - 메일 헬스체크는 끈다. SMTP 장애가 서비스 전체를 DOWN 으로 만들지 않게 하기 위해서다 (#21)
-- 앞으로 붙을 실행 조건 (기능 이슈에서 추가)
-  - 예약·사찰·프로그램·결제 이벤트 수신: #7 후속 (발행 쪽 준비 후)
-  - MongoDB 알림 본문 저장: #7 후속, #8
+- MongoDB 앱 알림함 (#7): 환경변수 `SPRING_DATA_MONGODB_URI` (인프라 안내와 같은 이름), DB 이름 `nirvana_notification`, 컬렉션 `notifications`
+  - 값이 없어도 서비스는 뜬다. 알림 저장만 실패하고 이벤트는 재시도 뒤 DLT 로 간다
+  - Mongo 헬스체크는 기본 끔. 연결을 확인한 서버에서 `MANAGEMENT_HEALTH_MONGO_ENABLED=true`
+  - 인덱스는 앱이 만들지 않는다 (기동 때 Mongo 연결이 필요해져서). 알림 목록(#8)용으로 한 번 만든다: `db.notifications.createIndex({receiverUuid: 1, createdAt: -1})`
+- 앱 알림 문구는 관리자 템플릿 API 로 `IN_APP` 템플릿을 등록해야 만들어진다. 없으면 알림을 건너뛰고 WARN 로그 (#6 과 같은 기준). 등록할 typeCode 와 변수는 아래 "앱 알림 템플릿"
 
 ## 이름 규칙
 
@@ -68,6 +79,7 @@ com.nirvana.notification
 | `delivery` | 즉시 발송 내부 API `POST /internal/notifications/send`, 발송 이력 `notificationDeliveries` (#5) |
 | `template` | 관리자 템플릿 API `/api/v1/admin/notification-templates`, `notificationTemplates`, 본문 변수 `{{이름}}` (#6) |
 | `setting` | 마케팅 동의 변경 이벤트 소비자, 발송용 사본 `marketingConsentReplicas` (#7) |
+| `notification` | 예약·사찰·프로그램·결제 이벤트 소비자, 앱 알림 저장 (MongoDB `notifications`), 사찰 운영자 조회 client (지금은 Stub) (#7) |
 
 - 발송 문구는 템플릿에서 읽는다. 템플릿이 없거나 사용 중지면 보내지 않고 이력에 `SKIPPED`, 409 `TEMPLATE_NOT_AVAILABLE` (#6)
 
@@ -95,6 +107,26 @@ com.nirvana.notification
 
 - 토픽 이름은 설정값(환경변수 기본값)으로 둔다. 코드에 박지 않는다
 - 같은 이벤트를 두 번 받아도 한 번만 처리되게 한다 (컨벤션 09 멱등성, 중복 발송 방지)
+
+### 앱 알림 템플릿 (IN_APP)
+
+이벤트로 만드는 앱 알림의 typeCode 와 문구에 쓸 수 있는 변수. 템플릿 본문에 `{{변수}}` 로 쓴다.
+
+| typeCode | 이벤트 | 변수 | 누르면 |
+| --- | --- | --- | --- |
+| `BOOKING_CANCELED_USER` / `_OPERATOR` / `_EXPIRED` | 16 예약 취소 (이용자·사찰·기한 만료) | `refundAmount`(예 65,000), `refundRate`(만료면 없음) | 예약 |
+| `BOOKING_CONFIRMED` | 17 예약 확정 | 없음 | 예약 |
+| `BOOKING_COMPLETED` | 18 이용완료 | 없음 | 예약 |
+| `TEMPLE_STATUS_CHANGED` | 19 사찰 운영 상태 변경 (운영자) | `status`(운영 중지 등), `reason`(없으면 "없음") | 사찰 |
+| `PROGRAM_ADMIN_SUSPENDED` | 21 관리자 프로그램 중지 (운영자) | `reason` | 프로그램 |
+| `VIRTUAL_ACCOUNT_ISSUED` | 8 가상계좌 발급 | `amount`, `dueDate`(한국 시간 yyyy-MM-dd HH:mm) | 예약 |
+| `VIRTUAL_ACCOUNT_DEPOSIT_DUE_SOON` | 9 입금 기한 임박 | `amount`, `dueDate` | 예약 |
+| `REFUND_ACCOUNT_REQUESTED` | 10 환불 계좌 입력 요청 | `amount` | 환불 |
+| `REFUND_SUCCEEDED` | 11 환불 완료 | `amount` | 환불 |
+| `REFUND_FAILED` | 12 환불 확인 중 | `amount` | 환불 |
+
+- 같은 이벤트를 두 번 받아도 알림은 하나다: `processedEvents` 기록 + 알림 uuid 를 (eventId, 받는 사람)으로 고정
+- 운영자 알림(19·21)은 운영자 조회 API 가 정해질 때까지 만들어지지 않는다 (Stub, WARN 로그)
 
 ### DB 이름
 

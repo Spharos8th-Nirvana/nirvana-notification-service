@@ -34,6 +34,10 @@ spring:
       "[mail.smtp.connectiontimeout]": 5000   # 메일 서버 응답 5초 넘으면 발송 실패(503)
       "[mail.smtp.timeout]": 5000
       "[mail.smtp.writetimeout]": 5000
+  # 앱 알림함 본문 (#7). 접속 문자열은 인프라 안내의 env 이름을 쓴다. DB 이름은 DDL 주석의 nirvana_notification
+  mongodb:
+    uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017}
+    database: nirvana_notification
   # Kafka 이벤트 수신 (#7). 소비 설정은 팀 통합본 규칙, 키 이름은 auth 와 같다
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -57,12 +61,35 @@ notification:
     marketing-consent:
       topic: ${AUTH_MARKETING_CONSENT_TOPIC:nirvana.auth.marketing-consent-changed}
       group-id: ${NOTIFICATION_MARKETING_CONSENT_GROUP_ID:notification-marketing-consent}
+    # 16·17·18 예약 취소·확정·이용완료. 같은 토픽의 다른 예약 이벤트는 무시한다
+    booking:
+      topic: ${BOOKING_LIFECYCLE_TOPIC:nirvana.booking.booking-lifecycle}
+      group-id: ${NOTIFICATION_BOOKING_GROUP_ID:notification-booking}
+    # 19 사찰 운영 상태 변경
+    temple:
+      topic: ${TEMPLE_STATUS_CHANGED_TOPIC:nirvana.temple.temple-status-changed}
+      group-id: ${NOTIFICATION_TEMPLE_GROUP_ID:notification-temple}
+    # 21 관리자 프로그램 중지
+    program:
+      topic: ${PROGRAM_ADMIN_SUSPENDED_TOPIC:nirvana.program.program-admin-suspended}
+      group-id: ${NOTIFICATION_PROGRAM_GROUP_ID:notification-program}
+    # 8~12 결제·환불. 이벤트마다 토픽이 따로 있고 한 그룹이 5개를 함께 구독한다
+    payment:
+      virtual-account-issued-topic: ${VIRTUAL_ACCOUNT_ISSUED_TOPIC:nirvana.payment.virtual-account-issued}
+      deposit-due-soon-topic: ${VIRTUAL_ACCOUNT_DEPOSIT_DUE_SOON_TOPIC:nirvana.payment.virtual-account-deposit-due-soon}
+      refund-account-requested-topic: ${REFUND_ACCOUNT_REQUESTED_TOPIC:nirvana.payment.refund-account-requested}
+      refund-succeeded-topic: ${REFUND_SUCCEEDED_TOPIC:nirvana.payment.refund-succeeded}
+      refund-failed-topic: ${REFUND_FAILED_TOPIC:nirvana.payment.refund-failed}
+      group-id: ${NOTIFICATION_PAYMENT_GROUP_ID:notification-payment}
 
 management:
   health:
     mail:
       # SMTP 장애가 서비스 전체를 DOWN 으로 만들지 않게 끈다. 메일 실패는 발송 API 503 으로 드러난다 (#21)
       enabled: false
+    mongodb:
+      # 메일과 같은 이유로 기본은 끈다. 서버에서 Atlas 연결을 확인한 뒤 env 로 켠다 (인프라 안내의 env 이름)
+      enabled: ${MANAGEMENT_HEALTH_MONGO_ENABLED:false}
 
 eureka:
   client:

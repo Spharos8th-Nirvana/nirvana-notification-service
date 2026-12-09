@@ -1,0 +1,112 @@
+package com.nirvana.notification.notification.service;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.nirvana.notification.common.enums.NotificationChannel;
+import com.nirvana.notification.common.event.EventDeduplicator;
+import com.nirvana.notification.common.event.EventEnvelope;
+import com.nirvana.notification.common.exception.BusinessException;
+import com.nirvana.notification.notification.client.TempleOperatorClient;
+import com.nirvana.notification.notification.dto.NotificationContent;
+import com.nirvana.notification.notification.entity.Notification;
+import com.nirvana.notification.notification.repository.NotificationRepository;
+import com.nirvana.notification.template.entity.NotificationTemplate;
+import com.nirvana.notification.template.service.TemplateReader;
+import com.nirvana.notification.template.service.TemplateRenderer;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+// 이벤트로 앱 알림을 만든다 (#7). 문구는 관리자가 등록한 IN_APP 템플릿을 쓴다 (#6)
+// 중복: processedEvents 기록(MySQL 트랜잭션)과 알림 uuid 고정(Mongo)으로 두 번 막는다
+// Mongo 저장이 실패하면 예외로 트랜잭션이 되돌려져 Kafka 가 다시 보낸다
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class NotificationCommandService {
+
+	private final EventDeduplicator eventDeduplicator;
+	private final TemplateReader templateReader;
+	private final TempleOperatorClient templeOperatorClient;
+	private final NotificationRepository notificationRepository;
+
+	// 이용자 한 명에게 알림을 만든다 (예약·결제 이벤트)
+	public void notifyUser(EventEnvelope envelope, String userUuid, NotificationContent content) {
+		notifyReceivers(envelope, () -> List.of(userUuid), content);
+	}
+
+	// 사찰 운영자 모두에게 알림을 만든다 (사찰 상태 변경, 관리자 프로그램 중지)
+	public void notifyTempleOperators(EventEnvelope envelope, String templeUuid, NotificationContent content) {
+		notifyReceivers(envelope, () -> templeOperatorClient.listOperatorUuids(templeUuid), content);
+	}
+
+	// 처음 받은 이벤트만, 템플릿이 있을 때만 받는 사람마다 알림을 저장한다
+	// 받는 사람 조회는 중복 확인 뒤에 한다 (이미 처리한 이벤트로 다른 서비스를 부르지 않게)
+	private void notifyReceivers(EventEnvelope envelope, Supplier<List<String>> receivers,
+		NotificationContent content) {
+		if (!eventDeduplicator.markFirstProcessing(envelope)) {
+			log.info("Duplicate event ignored. eventId={} eventType={}", envelope.eventId(), envelope.eventType());
+			return;
+		}
+		Optional<RenderedText> text = renderText(content);
+		if (text.isEmpty()) {
+			return;
+		}
+		for (String receiverUuid : receivers.get()) {
+			insertIfAbsent(newNotification(envelope, receiverUuid, content, text.get()));
+		}
+	}
+
+	// 앱 알림 템플릿에 값을 넣어 제목·본문을 만든다. 템플릿이 없거나 변수가 맞지 않으면 비어 있다
+	// 다시 받아도 결과가 같으므로 재시도하지 않고 처리 완료로 둔다 (#6 과 같은 기준: 템플릿 없으면 보내지 않음)
+	private Optional<RenderedText> renderText(NotificationContent content) {
+		Optional<NotificationTemplate> template =
+			templateReader.findActiveTemplate(content.typeCode(), NotificationChannel.IN_APP);
+		if (template.isEmpty()) {
+			log.warn("In-app notification skipped: no active template. type={}", content.typeCode());
+			return Optional.empty();
+		}
+		try {
+			return Optional.of(new RenderedText(
+				TemplateRenderer.render(template.get().getTitle(), content.variables()),
+				TemplateRenderer.render(template.get().getContent(), content.variables())));
+		} catch (BusinessException e) {
+			log.warn("In-app notification skipped: template variable missing. type={}", content.typeCode());
+			return Optional.empty();
+		}
+	}
+
+	// 이벤트·받는 사람마다 하나인 알림 문서를 만든다
+	private Notification newNotification(EventEnvelope envelope, String receiverUuid, NotificationContent content,
+		RenderedText text) {
+		return Notification.builder()
+			.sourceEventId(envelope.eventId())
+			.receiverUuid(receiverUuid)
+			.typeCode(content.typeCode())
+			.title(text.title())
+			.content(text.body())
+			.targetType(content.targetType())
+			.targetUuid(content.targetUuid())
+			.build();
+	}
+
+	// 이전 시도에서 이미 저장된 알림이면 그대로 둔다 (읽음 상태를 덮어쓰지 않게 insert 만 쓴다)
+	private void insertIfAbsent(Notification notification) {
+		try {
+			notificationRepository.insert(notification);
+		} catch (DuplicateKeyException e) {
+			log.info("Notification already exists. notificationUuid={}", notification.getUuid());
+		}
+	}
+
+	// 템플릿에 값을 넣은 결과
+	private record RenderedText(String title, String body) {
+	}
+}
