@@ -96,6 +96,9 @@ com.nirvana.notification
   - `GET /api/v1/admin/notification-deliveries` 목록(`status`·`typeCode`·`channel`·`from`·`to` 필터, `from` 이상 `to` 이하), `GET .../{deliveryUuid}` 상세
   - `POST .../{deliveryUuid}/resend` 재발송. 앱 알림이 연결된 `FAILED` 건만, 알림 문서가 있으면 `SUCCESS` 로 바로잡는다. 이미 성공한 건은 409 `ALREADY_DELIVERED`
   - 메일은 받는 주소 원문·본문을 저장하지 않아 재발송할 수 없다 (409 `RESEND_NOT_SUPPORTED`)
+  - 메일 수동 발송 (#34): `POST /api/v1/admin/notification-deliveries/manual-send` 받는 주소·제목·본문을 관리자가 입력해 새 메일을 보낸다. 실패한 메일은 이력 목록의 `status=FAILED` 로 찾는다
+  - 수동 발송 결과는 새 이력 행(`ADMIN_MANUAL_EMAIL`)으로 남는다. 주소는 마스킹하고 본문은 저장하지 않으며, 보낸 관리자는 로그로만 남는다
+  - 실패하면 이력에 `FAILED` 를 남기고 503 `EMAIL_DELIVERY_FAILED`
 
 ### 규칙
 
