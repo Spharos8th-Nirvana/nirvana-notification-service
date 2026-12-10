@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
+import com.nirvana.internalauth.InternalAuthFilter;
 import com.nirvana.notification.common.auth.InternalAuthTestSupport;
 import com.nirvana.notification.common.exception.BusinessException;
 import com.nirvana.notification.common.exception.GlobalExceptionHandler;
@@ -55,9 +56,19 @@ class InternalDeliveryControllerTest {
 			.andExpect(jsonPath("$.data.deliveryUuid").value("delivery-uuid"));
 	}
 
+	// 0.1.1: /internal/** 는 인증하지 않아 헤더 없이도 호출된다
 	@Test
-	void send_내부토큰없음_401() throws Exception {
+	void send_헤더없음_201() throws Exception {
+		given(service.send(any())).willReturn(new SendNotificationResponse("delivery-uuid"));
+
 		mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+			.andExpect(status().isCreated());
+	}
+
+	@Test
+	void send_틀린시크릿_401() throws Exception {
+		mockMvc.perform(post(PATH).header(InternalAuthFilter.INTERNAL_TOKEN, "wrong-secret")
+				.contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
 	}
