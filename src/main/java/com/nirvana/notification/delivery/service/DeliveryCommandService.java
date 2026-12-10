@@ -1,9 +1,6 @@
 package com.nirvana.notification.delivery.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 import com.nirvana.notification.common.enums.NotificationChannel;
@@ -31,17 +28,15 @@ public class DeliveryCommandService {
 
 	private static final String TEMPLATE_NOT_AVAILABLE = DeliveryErrorCode.TEMPLATE_NOT_AVAILABLE.name();
 
-	private final JavaMailSender mailSender;
+	private final EmailSender emailSender;
 	private final NotificationDeliveryRepository deliveryRepository;
 	private final TemplateReader templateReader;
-	private final String senderEmail;
 
-	public DeliveryCommandService(JavaMailSender mailSender, NotificationDeliveryRepository deliveryRepository,
-		TemplateReader templateReader, @Value("${spring.mail.username}") String senderEmail) {
-		this.mailSender = mailSender;
+	public DeliveryCommandService(EmailSender emailSender, NotificationDeliveryRepository deliveryRepository,
+		TemplateReader templateReader) {
+		this.emailSender = emailSender;
 		this.deliveryRepository = deliveryRepository;
 		this.templateReader = templateReader;
-		this.senderEmail = senderEmail;
 	}
 
 	public SendNotificationResponse send(SendNotificationRequest request) {
@@ -76,13 +71,8 @@ public class DeliveryCommandService {
 	}
 
 	private NotificationDelivery sendEmail(SendNotificationRequest request, String subject, String body) {
-		SimpleMailMessage mail = new SimpleMailMessage();
-		mail.setFrom(senderEmail);
-		mail.setTo(request.address());
-		mail.setSubject(subject);
-		mail.setText(body);
 		try {
-			mailSender.send(mail);
+			emailSender.send(request.address(), subject, body);
 			return newDelivery(request, DeliveryStatus.SUCCESS, null);
 		} catch (MailException e) {
 			// 예외 메시지에 받는 주소가 들어갈 수 있어 종류만 남긴다

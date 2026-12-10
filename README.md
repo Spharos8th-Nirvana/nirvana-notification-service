@@ -36,8 +36,8 @@
 - MongoDB 앱 알림함 (#7): 환경변수 `MONGO_URI`, DB 이름 `nirvana_notification`, 컬렉션 `notifications`
   - 값이 없어도 서비스는 뜬다. 알림 저장만 실패하고 이벤트는 재시도 뒤 DLT 로 간다
   - Mongo 헬스체크는 기본 끔. 연결을 확인한 서버에서 `MANAGEMENT_HEALTH_MONGO_ENABLED=true`
-  - 인덱스는 앱이 만들지 않는다 (기동 때 Mongo 연결이 필요해져서). 알림 목록(#8)용으로 한 번 만든다: `db.notifications.createIndex({receiverUuid: 1, createdAt: -1})`
-- 앱 알림 문구는 관리자 템플릿 API 로 `IN_APP` 템플릿을 등록해야 만들어진다. 없으면 알림을 건너뛰고 WARN 로그 (#6 과 같은 기준). 등록할 typeCode 와 변수는 아래 "앱 알림 템플릿"
+  - 인덱스는 `Notification` 에 선언돼 있다. 기본은 만들지 않는다 (기동 때 Mongo 연결이 필요해져서, 로컬처럼 Mongo 가 없는 환경에서 서비스가 안 뜰 수 있음). 서버에서 환경변수 `MONGO_AUTO_INDEX_CREATION=true` 로 켜면 앱이 `{receiverUuid: 1, createdAt: -1}` 인덱스를 만든다 (#33). Mongo 계정에 인덱스 생성 권한이 필요하다. 직접 만들려면 `db.notifications.createIndex({receiverUuid: 1, createdAt: -1})`
+- 앱 알림 문구는 `IN_APP` 템플릿을 등록해야 만들어진다. 없으면 알림을 건너뛰고 WARN 로그 (#6 과 같은 기준). 12개를 한 번에 넣으려면 `scripts/in-app-templates.sql` 을 MySQL 에서 실행한다 (이미 있는 것은 건너뜀, 임시 문구 `[임의]`). 등록할 typeCode 와 변수는 아래 "앱 알림 템플릿"
 
 ## 이름 규칙
 
@@ -96,6 +96,9 @@ com.nirvana.notification
   - `GET /api/v1/admin/notification-deliveries` 목록(`status`·`typeCode`·`channel`·`from`·`to` 필터, `from` 이상 `to` 이하), `GET .../{deliveryUuid}` 상세
   - `POST .../{deliveryUuid}/resend` 재발송. 앱 알림이 연결된 `FAILED` 건만, 알림 문서가 있으면 `SUCCESS` 로 바로잡는다. 이미 성공한 건은 409 `ALREADY_DELIVERED`
   - 메일은 받는 주소 원문·본문을 저장하지 않아 재발송할 수 없다 (409 `RESEND_NOT_SUPPORTED`)
+  - 메일 수동 발송 (#34): `POST /api/v1/admin/notification-deliveries/manual-send` 받는 주소·제목·본문을 관리자가 입력해 새 메일을 보낸다. 실패한 메일은 이력 목록의 `status=FAILED` 로 찾는다
+  - 수동 발송 결과는 새 이력 행(`ADMIN_MANUAL_EMAIL`)으로 남는다. 주소는 마스킹하고 본문은 저장하지 않으며, 보낸 관리자는 로그로만 남는다
+  - 실패하면 이력에 `FAILED` 를 남기고 503 `EMAIL_DELIVERY_FAILED`
 
 ### 규칙
 
@@ -128,8 +131,8 @@ com.nirvana.notification
 
 | typeCode | 이벤트 | 변수 | 누르면 |
 | --- | --- | --- | --- |
-| `BOOKING_CANCELED_USER` / `_OPERATOR` / `_EXPIRED` | 16 예약 취소 (이용자·사찰·기한 만료) | `refundAmount`(예 65,000), `refundRate`(만료면 없음) | 예약 |
-| `BOOKING_CONFIRMED` | 17 예약 확정 | 없음 | 예약 |
+| `BOOKING_CANCELED_USER` / `_OPERATOR` / `_EXPIRED` | 16 예약 취소 (이용자·사찰·기한 만료) | `refundAmount`(예 65,000), `programTitle`, `startDate`(yyyy-MM-dd), `refundRate`(만료면 없음, 문구에는 쓰지 않는다) | 예약 |
+| `BOOKING_CONFIRMED` | 17 예약 확정 | `programTitle`, `startDate`(yyyy-MM-dd) | 예약 |
 | `BOOKING_COMPLETED` | 18 이용완료 | 없음 | 예약 |
 | `TEMPLE_STATUS_CHANGED` | 19 사찰 운영 상태 변경 (운영자) | `status`(운영 중지 등), `reason`(없으면 "없음") | 사찰 |
 | `PROGRAM_ADMIN_SUSPENDED` | 21 관리자 프로그램 중지 (운영자) | `reason` | 프로그램 |
@@ -141,6 +144,7 @@ com.nirvana.notification
 
 - 같은 이벤트를 두 번 받아도 알림은 하나다: `processedEvents` 기록 + 알림 uuid 를 (eventId, 받는 사람)으로 고정
 - 운영자 알림(19·21)은 운영자 조회 API 가 정해질 때까지 만들어지지 않는다 (Stub, WARN 로그)
+- `programTitle`·`startDate` 는 예약 이벤트(16·17)의 선택 필드다 (`templeUuid` 도 함께 받지만 아직 쓰지 않는다). 값이 없으면 `programTitle` 은 "프로그램", `startDate` 는 "예약 내역에서 확인해 주세요" 로 대신 들어가 문구가 깨지지 않는다 [임의]
 
 ### DB 이름
 

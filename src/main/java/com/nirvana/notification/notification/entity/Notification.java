@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import lombok.AccessLevel;
@@ -15,6 +16,8 @@ import lombok.NoArgsConstructor;
 // 앱 알림함의 알림 한 건 (MongoDB nirvana_notification.notifications, DDL 주석)
 // notificationDeliveries.notificationUuid 가 이 문서의 uuid 를 가리킨다
 // 시간은 Instant 로 둔다. LocalDateTime 은 Mongo 가 서버 시간대로 바꿔 저장해서 UTC 가 흐트러진다
+// 내 알림 목록(최신순)을 쓰는 인덱스. 앱이 뜰 때 자동으로 만든다 (#33, spring.data.mongodb.auto-index-creation)
+@CompoundIndex(name = "receiverUuid_createdAt", def = "{ 'receiverUuid': 1, 'createdAt': -1 }")
 @Document(collection = "notifications")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

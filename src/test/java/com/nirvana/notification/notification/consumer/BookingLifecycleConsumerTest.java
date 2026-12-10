@@ -50,7 +50,8 @@ class BookingLifecycleConsumerTest {
 
 		NotificationContent content = captureContent();
 		assertThat(content.typeCode()).isEqualTo("BOOKING_CANCELED_USER");
-		assertThat(content.variables()).isEqualTo(Map.of("refundAmount", "65,000", "refundRate", "50"));
+		assertThat(content.variables()).isEqualTo(Map.of("refundAmount", "65,000", "refundRate", "50",
+			"programTitle", "프로그램", "startDate", "예약 내역에서 확인해 주세요"));
 		assertThat(content.targetType()).isEqualTo(NotificationTargetType.BOOKING);
 		assertThat(content.targetUuid()).isEqualTo("b-1");
 	}
@@ -62,7 +63,8 @@ class BookingLifecycleConsumerTest {
 
 		NotificationContent content = captureContent();
 		assertThat(content.typeCode()).isEqualTo("BOOKING_CANCELED_EXPIRED");
-		assertThat(content.variables()).isEqualTo(Map.of("refundAmount", "0"));
+		assertThat(content.variables()).isEqualTo(Map.of("refundAmount", "0",
+			"programTitle", "프로그램", "startDate", "예약 내역에서 확인해 주세요"));
 	}
 
 	@Test
@@ -79,6 +81,39 @@ class BookingLifecycleConsumerTest {
 		assertThat(captureContent().typeCode()).isEqualTo("BOOKING_CONFIRMED");
 	}
 
+
+	@Test
+	void receive_예약확정에_프로그램명과_시작일이_있으면_문구_값으로_넣는다() {
+		consumer.receive(record(COMPLETED.replace("BookingCompleted", "BookingConfirmed")
+			.replace("\"programUuid\":\"pg-1\",", "\"programTitle\":\"템플스테이 1박 2일\",\"startDate\":\"2026-12-20\",")));
+
+		assertThat(captureContent().variables())
+			.isEqualTo(Map.of("programTitle", "템플스테이 1박 2일", "startDate", "2026-12-20"));
+	}
+
+	@Test
+	void receive_예약확정에_프로그램명과_시작일이_없으면_대체_문구를_넣는다() {
+		consumer.receive(record(COMPLETED.replace("BookingCompleted", "BookingConfirmed")));
+		assertThat(captureContent().variables())
+			.isEqualTo(Map.of("programTitle", "프로그램", "startDate", "예약 내역에서 확인해 주세요"));
+	}
+
+	@Test
+	void receive_예약취소에_프로그램명과_시작일이_있으면_문구_값으로_넣는다() {
+		consumer.receive(record(CANCELED.replace("\"refundRate\":50,", "\"refundRate\":50,\"templeUuid\":\"t-1\","
+			+ "\"programTitle\":\"명상 체험\",\"startDate\":\"2026-12-21\",")));
+
+		assertThat(captureContent().variables()).containsEntry("programTitle", "명상 체험")
+			.containsEntry("startDate", "2026-12-21").containsEntry("refundAmount", "65,000");
+	}
+
+	@Test
+	void receive_시작일_형식이_틀려도_알림은_만들고_대체_문구를_넣는다() {
+		consumer.receive(record(COMPLETED.replace("BookingCompleted", "BookingConfirmed")
+			.replace("\"programUuid\":\"pg-1\",", "\"startDate\":\"내일\",")));
+
+		assertThat(captureContent().variables()).containsEntry("startDate", "예약 내역에서 확인해 주세요");
+	}
 	@Test
 	void receive_쓰지_않는_예약_이벤트는_무시한다() {
 		consumer.receive(record(CANCELED.replace("BookingCanceled", "BookingPlaced")));

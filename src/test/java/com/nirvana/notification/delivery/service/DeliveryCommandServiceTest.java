@@ -52,7 +52,8 @@ class DeliveryCommandServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new DeliveryCommandService(mailSender, deliveryRepository, templateReader, "sender@example.com");
+		service = new DeliveryCommandService(new EmailSender(mailSender, "sender@example.com"), deliveryRepository,
+			templateReader);
 	}
 
 	@Test
