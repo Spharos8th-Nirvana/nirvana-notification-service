@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nirvana.internalauth.AccountType;
+import com.nirvana.internalauth.InternalAuthFilter;
 import com.nirvana.internalauth.RequireAccountType;
 import com.nirvana.notification.common.exception.GlobalExceptionHandler;
 
@@ -33,9 +34,17 @@ class InternalAuthResponseTest {
 			.build();
 	}
 
+	// 0.1.1: /internal/** 는 인증하지 않아 헤더가 없어도 지나간다 (게이트웨이가 internal 경로를 라우팅하지 않는다)
 	@Test
-	void 내부API_시크릿없음_401() throws Exception {
+	void 내부API_헤더없음_200() throws Exception {
 		mockMvc.perform(post("/internal/test"))
+			.andExpect(status().isOk());
+	}
+
+	// 헤더가 하나라도 있으면 값이 맞아야 한다. 틀린 시크릿은 401
+	@Test
+	void 내부API_틀린시크릿_401() throws Exception {
+		mockMvc.perform(post("/internal/test").header(InternalAuthFilter.INTERNAL_TOKEN, "wrong-secret"))
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.success").value(false))
 			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
