@@ -36,8 +36,8 @@
 - MongoDB 앱 알림함 (#7): 환경변수 `MONGO_URI`, DB 이름 `nirvana_notification`, 컬렉션 `notifications`
   - 값이 없어도 서비스는 뜬다. 알림 저장만 실패하고 이벤트는 재시도 뒤 DLT 로 간다
   - Mongo 헬스체크는 기본 끔. 연결을 확인한 서버에서 `MANAGEMENT_HEALTH_MONGO_ENABLED=true`
-  - 인덱스는 앱이 만들지 않는다 (기동 때 Mongo 연결이 필요해져서). 알림 목록(#8)용으로 한 번 만든다: `db.notifications.createIndex({receiverUuid: 1, createdAt: -1})`
-- 앱 알림 문구는 관리자 템플릿 API 로 `IN_APP` 템플릿을 등록해야 만들어진다. 없으면 알림을 건너뛰고 WARN 로그 (#6 과 같은 기준). 등록할 typeCode 와 변수는 아래 "앱 알림 템플릿"
+  - 인덱스는 `Notification` 에 선언돼 있다. 기본은 만들지 않는다 (기동 때 Mongo 연결이 필요해져서, 로컬처럼 Mongo 가 없는 환경에서 서비스가 안 뜰 수 있음). 서버에서 환경변수 `MONGO_AUTO_INDEX_CREATION=true` 로 켜면 앱이 `{receiverUuid: 1, createdAt: -1}` 인덱스를 만든다 (#33). Mongo 계정에 인덱스 생성 권한이 필요하다. 직접 만들려면 `db.notifications.createIndex({receiverUuid: 1, createdAt: -1})`
+- 앱 알림 문구는 `IN_APP` 템플릿을 등록해야 만들어진다. 없으면 알림을 건너뛰고 WARN 로그 (#6 과 같은 기준). 12개를 한 번에 넣으려면 `scripts/in-app-templates.sql` 을 MySQL 에서 실행한다 (이미 있는 것은 건너뜀, 임시 문구 `[임의]`). 등록할 typeCode 와 변수는 아래 "앱 알림 템플릿"
 
 ## 이름 규칙
 

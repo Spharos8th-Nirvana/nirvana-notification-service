@@ -38,6 +38,7 @@ spring:
   mongodb:
     uri: ${MONGO_URI:mongodb://localhost:27017}
     database: nirvana_notification
+    auto-index-creation: ${MONGO_AUTO_INDEX_CREATION:false}   # 서버에서만 true. 켜면 기동 때 Mongo 에 연결해 인덱스를 만든다 (#33)
   # Kafka 이벤트 수신 (#7). 소비 설정은 팀 통합본 규칙, 키 이름은 auth 와 같다
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
