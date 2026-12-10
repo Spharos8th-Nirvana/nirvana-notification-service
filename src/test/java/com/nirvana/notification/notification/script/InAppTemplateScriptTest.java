@@ -23,14 +23,17 @@ class InAppTemplateScriptTest {
 
 	private static final Path SCRIPT = Path.of("scripts", "in-app-templates.sql");
 	private static final Pattern ROW = Pattern.compile("\\(UUID\\(\\), '([A-Z_]+)', 'IN_APP', '([^']*)', '([^']*)'");
+	private static final Path BOOKING_V2_SCRIPT = Path.of("scripts", "in-app-templates-booking-v2.sql");
+	private static final Pattern UPDATE_ROW =
+		Pattern.compile("SET content = '([^']*)'\\s*WHERE typeCode = '([A-Z_]+)'");
 	private static final Pattern VARIABLE = Pattern.compile("\\{\\{(\\w+)}}");
 
 	// 이벤트가 채워 주는 변수 (README 앱 알림 템플릿 표). 값이 없을 수 있는 refundRate 는 쓰지 않는다
 	private static final Map<String, Set<String>> PROVIDED = Map.ofEntries(
-		Map.entry("BOOKING_CANCELED_USER", Set.of("refundAmount")),
-		Map.entry("BOOKING_CANCELED_OPERATOR", Set.of("refundAmount")),
-		Map.entry("BOOKING_CANCELED_EXPIRED", Set.of("refundAmount")),
-		Map.entry("BOOKING_CONFIRMED", Set.of()),
+		Map.entry("BOOKING_CANCELED_USER", Set.of("refundAmount", "programTitle", "startDate")),
+		Map.entry("BOOKING_CANCELED_OPERATOR", Set.of("refundAmount", "programTitle", "startDate")),
+		Map.entry("BOOKING_CANCELED_EXPIRED", Set.of("refundAmount", "programTitle", "startDate")),
+		Map.entry("BOOKING_CONFIRMED", Set.of("programTitle", "startDate")),
 		Map.entry("BOOKING_COMPLETED", Set.of()),
 		Map.entry("TEMPLE_STATUS_CHANGED", Set.of("status", "reason")),
 		Map.entry("PROGRAM_ADMIN_SUSPENDED", Set.of("reason")),
@@ -66,6 +69,20 @@ class InAppTemplateScriptTest {
 			PROVIDED.get(typeCode).forEach(name -> values.put(name, "값"));
 			texts.forEach(text -> assertThat(TemplateRenderer.render(text, values)).as(typeCode).isNotBlank());
 		});
+	}
+
+	@Test
+	void 예약_문구_수정_스크립트도_이벤트가_채워_주는_변수만_쓴다() throws IOException {
+		Matcher matcher = UPDATE_ROW.matcher(Files.readString(BOOKING_V2_SCRIPT));
+		int count = 0;
+		while (matcher.find()) {
+			count++;
+			Matcher variable = VARIABLE.matcher(matcher.group(1));
+			while (variable.find()) {
+				assertThat(PROVIDED.get(matcher.group(2))).as(matcher.group(2)).contains(variable.group(1));
+			}
+		}
+		assertThat(count).isEqualTo(4);
 	}
 
 	// typeCode → [제목, 본문]

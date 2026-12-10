@@ -131,8 +131,8 @@ com.nirvana.notification
 
 | typeCode | 이벤트 | 변수 | 누르면 |
 | --- | --- | --- | --- |
-| `BOOKING_CANCELED_USER` / `_OPERATOR` / `_EXPIRED` | 16 예약 취소 (이용자·사찰·기한 만료) | `refundAmount`(예 65,000), `refundRate`(만료면 없음) | 예약 |
-| `BOOKING_CONFIRMED` | 17 예약 확정 | 없음 | 예약 |
+| `BOOKING_CANCELED_USER` / `_OPERATOR` / `_EXPIRED` | 16 예약 취소 (이용자·사찰·기한 만료) | `refundAmount`(예 65,000), `programTitle`, `startDate`(yyyy-MM-dd), `refundRate`(만료면 없음, 문구에는 쓰지 않는다) | 예약 |
+| `BOOKING_CONFIRMED` | 17 예약 확정 | `programTitle`, `startDate`(yyyy-MM-dd) | 예약 |
 | `BOOKING_COMPLETED` | 18 이용완료 | 없음 | 예약 |
 | `TEMPLE_STATUS_CHANGED` | 19 사찰 운영 상태 변경 (운영자) | `status`(운영 중지 등), `reason`(없으면 "없음") | 사찰 |
 | `PROGRAM_ADMIN_SUSPENDED` | 21 관리자 프로그램 중지 (운영자) | `reason` | 프로그램 |
@@ -144,6 +144,7 @@ com.nirvana.notification
 
 - 같은 이벤트를 두 번 받아도 알림은 하나다: `processedEvents` 기록 + 알림 uuid 를 (eventId, 받는 사람)으로 고정
 - 운영자 알림(19·21)은 운영자 조회 API 가 정해질 때까지 만들어지지 않는다 (Stub, WARN 로그)
+- `programTitle`·`startDate` 는 예약 이벤트(16·17)의 선택 필드다 (`templeUuid` 도 함께 받지만 아직 쓰지 않는다). 값이 없으면 `programTitle` 은 "프로그램", `startDate` 는 "예약 내역에서 확인해 주세요" 로 대신 들어가 문구가 깨지지 않는다 [임의]
 
 ### DB 이름
 

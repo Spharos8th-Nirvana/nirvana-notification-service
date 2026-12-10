@@ -7,10 +7,10 @@ USE nirvana_notification;
 
 INSERT IGNORE INTO notificationTemplates (uuid, typeCode, channel, title, content, active, createdBy)
 VALUES
-	(UUID(), 'BOOKING_CANCELED_USER', 'IN_APP', '예약 취소', '예약이 취소되었습니다. 환불 금액은 {{refundAmount}}원입니다.', TRUE, '00000000-0000-0000-0000-000000000000'),
-	(UUID(), 'BOOKING_CANCELED_OPERATOR', 'IN_APP', '예약 취소 안내', '사찰 사정으로 예약이 취소되었습니다. 환불 금액은 {{refundAmount}}원입니다.', TRUE, '00000000-0000-0000-0000-000000000000'),
-	(UUID(), 'BOOKING_CANCELED_EXPIRED', 'IN_APP', '예약 기한 만료', '결제 기한이 지나 예약이 취소되었습니다.', TRUE, '00000000-0000-0000-0000-000000000000'),
-	(UUID(), 'BOOKING_CONFIRMED', 'IN_APP', '예약 확정', '예약이 확정되었습니다.', TRUE, '00000000-0000-0000-0000-000000000000'),
+	(UUID(), 'BOOKING_CANCELED_USER', 'IN_APP', '예약 취소', '{{programTitle}} 예약이 취소되었습니다. 이용 시작일: {{startDate}}. 환불 금액은 {{refundAmount}}원입니다.', TRUE, '00000000-0000-0000-0000-000000000000'),
+	(UUID(), 'BOOKING_CANCELED_OPERATOR', 'IN_APP', '예약 취소 안내', '사찰 사정으로 {{programTitle}} 예약이 취소되었습니다. 이용 시작일: {{startDate}}. 환불 금액은 {{refundAmount}}원입니다.', TRUE, '00000000-0000-0000-0000-000000000000'),
+	(UUID(), 'BOOKING_CANCELED_EXPIRED', 'IN_APP', '예약 기한 만료', '결제 기한이 지나 {{programTitle}} 예약이 취소되었습니다. 이용 시작일: {{startDate}}', TRUE, '00000000-0000-0000-0000-000000000000'),
+	(UUID(), 'BOOKING_CONFIRMED', 'IN_APP', '예약 확정', '{{programTitle}} 예약이 확정되었습니다. 이용 시작일: {{startDate}}', TRUE, '00000000-0000-0000-0000-000000000000'),
 	(UUID(), 'BOOKING_COMPLETED', 'IN_APP', '이용 완료', '이용이 완료되었습니다. 감사합니다.', TRUE, '00000000-0000-0000-0000-000000000000'),
 	(UUID(), 'TEMPLE_STATUS_CHANGED', 'IN_APP', '사찰 운영 상태 변경', '사찰 운영 상태가 {{status}}(으)로 변경되었습니다. 사유: {{reason}}', TRUE, '00000000-0000-0000-0000-000000000000'),
 	(UUID(), 'PROGRAM_ADMIN_SUSPENDED', 'IN_APP', '프로그램 중지', '관리자에 의해 프로그램이 중지되었습니다. 사유: {{reason}}', TRUE, '00000000-0000-0000-0000-000000000000'),
