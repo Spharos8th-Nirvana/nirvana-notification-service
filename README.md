@@ -141,8 +141,11 @@ com.nirvana.notification
 | `REFUND_ACCOUNT_REQUESTED` | 10 환불 계좌 입력 요청 | `amount` | 환불 |
 | `REFUND_SUCCEEDED` | 11 환불 완료 | `amount` | 환불 |
 | `REFUND_FAILED` | 12 환불 확인 중 | `amount` | 환불 |
+| `POST_COMMENTED` | 28 내 글에 댓글 (이용자·운영자) | 없음 | 글 |
+| `COMMENT_REPLIED` | 28 내 댓글에 답글 (이용자·운영자) | 없음 | 글 |
 
 - 같은 이벤트를 두 번 받아도 알림은 하나다: `processedEvents` 기록 + 알림 uuid 를 (eventId, 받는 사람)으로 고정
+- 28 댓글·답글(`CommentCreated`, 토픽 `nirvana.community.comment-created`, 그룹 `notification-community`)은 받는 사람을 커뮤니티가 정해 `recipients` 로 보낸다. 이용자는 수신 설정을 확인하고 운영자는 확인하지 않는다. 댓글 작성자 닉네임은 오지 않아 문구에 쓰지 않는다 [임의]
 - 운영자 알림(19·21)은 운영자 조회 API 가 정해질 때까지 만들어지지 않는다 (Stub, WARN 로그)
 - `programTitle`·`startDate` 는 예약 이벤트(16·17)의 선택 필드다 (`templeUuid` 도 함께 받지만 아직 쓰지 않는다). 값이 없으면 `programTitle` 은 "프로그램", `startDate` 는 "예약 내역에서 확인해 주세요" 로 대신 들어가 문구가 깨지지 않는다 [임의]
 

@@ -6,5 +6,6 @@ public enum NotificationTargetType {
 	BOOKING,
 	REFUND,
 	TEMPLE,
-	PROGRAM
+	PROGRAM,
+	POST
 }
