@@ -38,7 +38,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/admin/notification-templates")
 @RequiredArgsConstructor
-public class AdminTemplateController {
+public class AdminTemplateController implements AdminTemplateApi {
 
 	private final TemplateCommandService templateCommandService;
 	private final TemplateQueryService templateQueryService;

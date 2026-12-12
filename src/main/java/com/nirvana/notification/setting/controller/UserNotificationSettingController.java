@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/notification-settings")
 @RequiredArgsConstructor
-public class UserNotificationSettingController {
+public class UserNotificationSettingController implements UserNotificationSettingApi {
 
 	private final SettingQueryService queryService;
 	private final SettingCommandService commandService;

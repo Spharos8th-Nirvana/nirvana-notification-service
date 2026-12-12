@@ -14,7 +14,7 @@
 - MySQL 에 `nirvana_notification` 스키마가 있어야 한다
 - 환경변수 `DB_USERNAME`, `DB_PASSWORD` (필요하면 `DB_URL`)
 - 환경변수 `INTERNAL_TOKEN_SECRET`: Gateway 와 같은 값, 32자 이상. 없으면 서비스가 기동하지 않는다 (#14)
-  - Gateway 를 거친 요청과 서비스 간 `/internal/**` 요청은 `X-Internal-Token` 으로 확인한다 (팀 공통 패키지 `nirvana-internal-auth-filter`)
+  - Gateway 를 거친 요청은 `X-Internal-Token` 으로 확인한다. 헤더 없이 오는 서비스 간 `/internal/**` 호출은 인증하지 않고, 헤더 값이 틀리면 401 (팀 공통 패키지 `nirvana-internal-auth-filter` 0.1.1)
 - 빌드할 때 환경변수 `NIRVANA_PACKAGES_USER`, `NIRVANA_PACKAGES_TOKEN`(`read:packages` 권한 토큰): 공통 패키지를 GitHub Packages 에서 받는다
 - 서버(aws 프로필)에서는 Eureka(`http://eureka:8761/eureka/`)에 등록된다
 - Kafka 이벤트 수신 (#7): 환경변수 `KAFKA_BOOTSTRAP_SERVERS` (기본 `localhost:9092`, auth 와 같은 이름)
@@ -92,6 +92,7 @@ com.nirvana.notification
   - 꺼 둔 이용자의 앱 알림은 만들지 않고 이력에 `SKIPPED`(`RECEIVE_DISABLED`). 운영자 알림과 인증번호 메일에는 적용하지 않는다
   - 이메일·SMS 설정은 저장만 한다 (이벤트로 이메일·SMS 를 보내는 곳이 아직 없음). 마케팅 동의 사본 확인은 마케팅 알림을 만들 때 구현
 - 발송 문구는 템플릿에서 읽는다. 템플릿이 없거나 사용 중지면 보내지 않고 이력에 `SKIPPED`, 409 `TEMPLATE_NOT_AVAILABLE` (#6)
+- 템플릿 관리자 API (#6): ADMIN 만. `POST /api/v1/admin/notification-templates` 등록, `GET` 목록, `GET .../{templateUuid}` 상세, `PUT .../{templateUuid}` 수정, `PATCH .../{templateUuid}/active` 사용 여부
 - 발송 이력 관리자 API (#9): ADMIN 만. 이벤트로 만든 앱 알림은 저장 때 `SUCCESS` 로 기록한다
   - `GET /api/v1/admin/notification-deliveries` 목록(`status`·`typeCode`·`channel`·`from`·`to` 필터, `from` 이상 `to` 이하), `GET .../{deliveryUuid}` 상세
   - `POST .../{deliveryUuid}/resend` 재발송. 앱 알림이 연결된 `FAILED` 건만, 알림 문서가 있으면 `SUCCESS` 로 바로잡는다. 이미 성공한 건은 409 `ALREADY_DELIVERED`
