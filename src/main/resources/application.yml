@@ -66,6 +66,10 @@ notification:
     booking:
       topic: ${BOOKING_LIFECYCLE_TOPIC:nirvana.booking.booking-lifecycle}
       group-id: ${NOTIFICATION_BOOKING_GROUP_ID:notification-booking}
+    # 28 커뮤니티 댓글·답글
+    community:
+      topic: ${COMMUNITY_COMMENT_CREATED_TOPIC:nirvana.community.comment-created}
+      group-id: ${NOTIFICATION_COMMUNITY_GROUP_ID:notification-community}
     # 19 사찰 운영 상태 변경
     temple:
       topic: ${TEMPLE_STATUS_CHANGED_TOPIC:nirvana.temple.temple-status-changed}
