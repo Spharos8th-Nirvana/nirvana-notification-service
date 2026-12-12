@@ -18,6 +18,7 @@ import com.nirvana.notification.common.exception.BusinessException;
 import com.nirvana.notification.delivery.service.DeliveryHistoryRecorder;
 import com.nirvana.notification.notification.client.TempleOperatorClient;
 import com.nirvana.notification.notification.dto.NotificationContent;
+import com.nirvana.notification.notification.dto.event.ReceiverNotice;
 import com.nirvana.notification.notification.dto.response.NotificationResponse;
 import com.nirvana.notification.notification.dto.response.ReadAllResponse;
 import com.nirvana.notification.notification.entity.Notification;
@@ -71,6 +72,28 @@ public class NotificationCommandService {
 	public void notifyTempleOperators(EventEnvelope envelope, String templeUuid, NotificationContent content) {
 		notifyReceivers(envelope, () -> templeOperatorClient.listOperatorUuids(templeUuid), content,
 			receiverUuid -> true);
+	}
+
+	// 받는 사람마다 알림 내용이 다른 이벤트(댓글·답글)에 쓴다. 이벤트는 한 번만 처리하고 사람마다 알림을 만든다
+	// 이용자는 수신 설정을 확인하고, 운영자는 확인하지 않는다
+	public void notifyEach(EventEnvelope envelope, List<ReceiverNotice> notices) {
+		if (!eventDeduplicator.markFirstProcessing(envelope)) {
+			log.info("Duplicate event ignored. eventId={} eventType={}", envelope.eventId(), envelope.eventType());
+			return;
+		}
+		for (ReceiverNotice notice : notices) {
+			NotificationContent content = notice.content();
+			Optional<RenderedText> text = renderText(content);
+			if (text.isEmpty()) {
+				continue;
+			}
+			if (!notice.operator()
+				&& !receivePolicy.isReceivable(notice.receiverUuid(), content.typeCode(), NotificationChannel.IN_APP)) {
+				skipByReceiveSetting(notice.receiverUuid(), content);
+				continue;
+			}
+			insertIfAbsent(newNotification(envelope, notice.receiverUuid(), content, text.get()));
+		}
 	}
 
 	// 처음 받은 이벤트만, 템플릿이 있을 때만, 받기로 한 사람마다 알림을 저장한다
