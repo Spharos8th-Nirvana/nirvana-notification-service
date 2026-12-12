@@ -84,6 +84,11 @@ notification:
       group-id: ${NOTIFICATION_PAYMENT_GROUP_ID:notification-payment}
 
 management:
+  # 모니터링: 헬스체크와 Prometheus 메트릭만 웹으로 연다 (#42)
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
   health:
     mail:
       # SMTP 장애가 서비스 전체를 DOWN 으로 만들지 않게 끈다. 메일 실패는 발송 API 503 으로 드러난다 (#21)
