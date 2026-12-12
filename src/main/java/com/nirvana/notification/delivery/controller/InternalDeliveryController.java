@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 // [MVP 이후] 부르는 서비스 허용 목록(auth). 공통 시크릿 방식이라 지금은 호출 서비스를 구분할 수 없다
 @RestController
 @RequiredArgsConstructor
-public class InternalDeliveryController {
+public class InternalDeliveryController implements InternalDeliveryApi {
 
 	private final DeliveryCommandService deliveryCommandService;
 

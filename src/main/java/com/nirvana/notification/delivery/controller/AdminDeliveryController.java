@@ -33,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/admin/notification-deliveries")
 @RequiredArgsConstructor
-public class AdminDeliveryController {
+public class AdminDeliveryController implements AdminDeliveryApi {
 
 	private final DeliveryQueryService deliveryQueryService;
 	private final DeliveryAdminCommandService deliveryAdminCommandService;
